@@ -40,7 +40,7 @@ static int Log_counter = 1; // STUB
 
 #define OP_LINE_COLOR    "#340236"
 #define OP_FILL_COLOR    "#b43673"
-#define OP_FONT_COLOR    "#033012"
+#define OP_FONT_COLOR    "#033012" // FIXME font size
 
 #define VAR_X_LINE_COLOR   "#634c00"
 #define VAR_X_FILL_COLOR   "#af4c0e"

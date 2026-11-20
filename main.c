@@ -1,12 +1,33 @@
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <ctype.h>
 #include "Tree.c"
 
+typedef enum {CORRECT = 0, INCORRECT = 1} Data_correctness_t;
+
 #define DATA_FILE_NAME "differentiator_data.txt"
+#define MAX_VALUE_SIZE 200
+#define NIL "#"
 
 struct Operation_t {
     Operation_number_t operation_number;
     const char* operation_designation;
     Tree_node_t* (*OperationDiff)(Tree_t*, Tree_node_t*);
 };
+
+char* GetTextFileContent(const char* filename);
+
+Tree_t* ReadTree(const char* filename);
+Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tree_node_t** branch,
+                                     char* buffer, char** p_i_ptr);
+
+Data_correctness_t SetNodeValueAssignment(Tree_node_t* node, char* buffer);
+
+bool CheckNil(char* i_ptr, char* buffer, ssize_t* p_offset);
+
+void SkipSpaces(char** p_i_ptr);
+
+char* GetValue(char** p_i_ptr, char* buffer);
 
 Tree_node_t* Diff(Tree_t* new_tree, Tree_node_t* node);
 
@@ -73,14 +94,8 @@ Tree_node_t* DCLNode(Tree_t* new_tree, Node_kind_t node_kind, Tree_type_t value,
 
 
 int main() {
-    Tree_t* origin_tree = TreeInit();
+    Tree_t* origin_tree = ReadTree(DATA_FILE_NAME);
     Tree_t* new_tree = TreeInit();
-
-    #undef NEW_TREE
-    #define NEW_TREE origin_tree
-    (void)_MUL(_VAR(y),_VAR(x));
-    #undef NEW_TREE
-    #define NEW_TREE new_tree
 
     TreeGraphicDump(origin_tree, "origin tree");
 
@@ -91,6 +106,199 @@ int main() {
     TreeDestroy(new_tree);
 
     return 0;
+}
+
+
+char* GetTextFileContent(const char* filename) { // REVIEW binary
+    assert(filename != NULL);
+
+    struct stat file_stat = {};
+    stat(filename, &file_stat);
+
+    char* content = (char*)calloc(file_stat.st_size, sizeof(char));
+    if (content == NULL) {
+        PrintErrorMessage("Failed to allocate memory", content);
+        return NULL;
+    }
+
+    int file_descriptor = open(filename, O_RDONLY | O_BINARY);
+    if (file_descriptor < 0) {
+        PrintErrorMessage("Failed to open with mode O_RDONLY", filename);
+        free(content);
+        return NULL;
+    }
+
+    ssize_t code_size = read(file_descriptor, content, file_stat.st_size);
+    if (code_size < 0) {
+        PrintErrorMessage("Failed to read", filename);
+        free(content);
+        close(file_descriptor);
+        return NULL;
+    }
+
+    close(file_descriptor);
+    return content;
+}
+
+
+Tree_t* ReadTree(const char* filename) {
+    assert(filename != NULL);
+
+    Tree_t* tree = TreeInit();
+    if (tree == NULL)
+        return NULL;
+
+    char* text_file_content = GetTextFileContent(filename);
+    if (text_file_content == NULL) {
+        TreeDestroy(tree);
+        return NULL;
+    }
+
+    char* i_ptr = text_file_content;
+    char buffer[MAX_VALUE_SIZE] = {};
+
+    if (RecursiveReadTree(tree, NULL, &tree->root, buffer, &i_ptr) != CORRECT) {
+        printf("Incorrect data:\n%s", text_file_content);
+
+        TreeDestroy(tree);
+        free(text_file_content);
+        return NULL;
+    }
+
+    if (TREE_VERIFY(tree, LOUD) != TREE_NORMAL) {
+        TreeDestroy(tree);
+        free(text_file_content);
+        return NULL;
+    }
+
+    free(text_file_content);
+    return tree;
+}
+
+Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tree_node_t** branch,
+                                     char* buffer, char** p_i_ptr) {
+    assert(tree != NULL); assert(branch != NULL);
+
+    SkipSpaces(p_i_ptr);
+    if (*(*p_i_ptr)++ != '(') {
+        printf("<incorrect bracket notation %c\n", *(*p_i_ptr - 1));
+        return INCORRECT;
+    }
+
+    ssize_t offset = 0;
+    if (CheckNil(*p_i_ptr, buffer, &offset) == true) {
+        *p_i_ptr += offset;
+        *branch = NULL;
+    }
+    else {
+        *branch = TreeAllocNode(tree, NONE, {}, parent_node, NULL, NULL);
+        if (*branch == NULL) {
+            PrintErrorMessage("Failed to allocate memory", *branch);
+            return INCORRECT;
+        }
+
+        if (RecursiveReadTree(tree, *branch, &(*branch)->left_branch, buffer, p_i_ptr) != CORRECT)
+            return INCORRECT;
+
+        if (GetValue(p_i_ptr, buffer)[0] == '\0') {
+            printf("there isn't node name\n");
+            return INCORRECT;
+        }
+
+        SetNodeValueAssignment(*branch, buffer);
+
+        if (RecursiveReadTree(tree, *branch, &(*branch)->right_branch, buffer, p_i_ptr) != CORRECT)
+            return INCORRECT;
+    }
+
+    SkipSpaces(p_i_ptr);
+    if (*(*p_i_ptr)++ != ')') {
+        printf(">incorrect bracket notation %c\n", *(*p_i_ptr - 1));
+        return INCORRECT;
+    }
+
+    return CORRECT;
+}
+
+
+Data_correctness_t SetNodeValueAssignment(Tree_node_t* node, char* buffer) {
+    assert(node != NULL);
+
+    double number;
+    char dummy_buffer[MAX_VALUE_SIZE] = {};
+
+    if (sscanf(buffer, "%lf %s", &number, dummy_buffer) == 1) {
+        node->kind = NUM;
+        node->value.number = number;
+        return CORRECT;
+    }
+    else if ((buffer[1] == '\0') &&
+             (((buffer[0] >= 'a') && (buffer[0] <= 'z')) ||
+              ((buffer[0] >= 'A') && (buffer[0] <= 'Z')))) {
+        node->kind = VAR;
+        node->value.variable = buffer[0];
+        return CORRECT;
+    }
+
+    for (short int op_index = 0; op_index < (sizeof(Op_designation) / sizeof(Op_designation_t));
+         op_index++) {
+        if (strcmp(buffer, Operations[op_index].operation_designation) == 0) {
+            node->kind = OP;
+            node->value.operation = Operations[op_index].operation_number;
+            return CORRECT;
+        }
+    }
+
+    return INCORRECT;
+}
+
+
+bool CheckNil(char* i_ptr, char* buffer, ssize_t* p_offset) { // FIXME replace extra nil
+    assert(i_ptr != NULL);
+
+    char* i_ptr_fetch = i_ptr;
+
+    if (strcmp(GetValue(&i_ptr_fetch, buffer), NIL) == 0) {
+        *p_offset = i_ptr_fetch - i_ptr;
+        return true;
+    }
+
+    *p_offset = i_ptr_fetch - i_ptr;
+    return false;
+}
+
+
+void SkipSpaces(char** p_i_ptr) {
+    assert(p_i_ptr != NULL);
+
+    for(; isspace(**p_i_ptr); (*p_i_ptr)++);
+}
+
+
+char* GetValue(char** p_i_ptr, char* buffer) {
+    assert(p_i_ptr != NULL); assert(buffer != NULL);
+
+    SkipSpaces(p_i_ptr);
+
+    char* last_not_space = NULL;
+
+    char* in_buffer_ptr = buffer;
+    for(; (**p_i_ptr != '(') && (**p_i_ptr != ')'); (*p_i_ptr)++) {
+        if (!(isspace(**p_i_ptr) || (**p_i_ptr == '_')))
+            last_not_space = in_buffer_ptr;
+
+        if (**p_i_ptr == '_')
+            *in_buffer_ptr++ = ' ';
+        else
+            *in_buffer_ptr++ = **p_i_ptr;
+    }
+
+    if (last_not_space == NULL)
+        *buffer = '\0';
+    else
+        *(++last_not_space) = '\0';
+
+    return buffer;
 }
 
 
