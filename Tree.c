@@ -19,41 +19,36 @@ static FILE* Tree_graphviz_file = NULL;
 static FILE* Tree_html_log_file = NULL;
 #define TREE_HTML_LOG_FILE_NAME "tree_log.html"
 
+static int Log_counter = 1; // STUB
+
 #define DEFAULT_THICKNESS 2.0
 #define ERROR_THICKNESS   4.0
 
-#define BACK_COLOR "#34252c"
+#define BACK_COLOR       "#34252c"
+#define FRAME_COLOR      "#ca80a2"
+#define BACKLIGHT_COLOR  "#591837"
+#define DARK_COLOR       "#260a18"
+#define INFO_COLOR       "#06a07c"
 
-#define FORWARD_ERROR_COLOR "#e13d3d"
-#define BACK_ERROR_COLOR    "#780b0b"
+#define LINE_LEFT_COLOR  "#0f9b92"
+#define LINE_RIGHT_COLOR "#0f9b92"
+#define LINE_ERROR_COLOR "#e5183e"
 
-#define LINE_NEGATIVE_COLOR  "#e13d3d"
-#define LINE_POSITIVE_COLOR  "#06a07c"
-#define LINE_ERROR_COLOR "#d5df1e"
+#define NUM_LINE_COLOR   "#033012"
+#define NUM_FILL_COLOR   "#20a719"
+#define NUM_FONT_COLOR   "#340236"
 
-#define ZERO_LINE_COLOR "#260a18"
-#define ZERO_FILL_COLOR "#77606b"
-#define ZERO_FONT_COLOR "#260a18"
+#define OP_LINE_COLOR    "#340236"
+#define OP_FILL_COLOR    "#b43673"
+#define OP_FONT_COLOR    "#033012"
 
-#define DATA_LINE_COLOR "#430523"
-#define DATA_FILL_COLOR "#94285c" //"#9534a3"
-#define DATA_FONT_COLOR "#260a18" //"#ffffc0"
+#define VAR_X_LINE_COLOR   "#634c00"
+#define VAR_X_FILL_COLOR   "#af4c0e"
+#define VAR_X_FONT_COLOR   "#340236"
 
-#define HEAD_LINE_COLOR "#260a18"
-#define HEAD_FILL_COLOR "#591837"
-#define HEAD_FONT_COLOR "#ca80a2" //"#c0ffff"
-
-#define TAIL_LINE_COLOR "#430523"
-#define TAIL_FILL_COLOR "#ca80a2"
-#define TAIL_FONT_COLOR "#3f1229"
-
-#define NEXT_LINE_COLOR "#063a2e"
-#define NEXT_FILL_COLOR "#06a07c"
-#define NEXT_FONT_COLOR "#0a2920"
-
-#define FREE_LINE_COLOR "#03261e"
-#define FREE_FILL_COLOR "#037f62"
-#define FREE_FONT_COLOR "#05120e"
+#define VAR_LINE_COLOR "#634c00"
+#define VAR_FILL_COLOR "#c9c448"
+#define VAR_FONT_COLOR "#033012"
 
 #undef OVERFLOW
 
@@ -63,7 +58,24 @@ typedef enum {SUCCESS = 0, FATAL_ERROR = 1, OVERFLOW = -1, VACUUM = -2, INCORREC
 typedef enum {START_LOG_NORMAL = 0, START_LOG_OPEN_ERROR = 1}                                 Start_log_err_t;
 typedef enum {IN = 0, OUT = 1}                                                                Node_status_t;
 typedef enum {ROOT = 0, LEFT = 1, RIGHT = 2, LEAF = 3}                                        Walk_div_t;
-typedef enum {NUM = 0, OP = 1, VAR = 2}                                                       Node_kind_t;
+typedef enum {NONE = -1, NUM = 0, OP = 1, VAR = 2}                                            Node_kind_t;
+
+typedef enum {ADD = 1, SUB = 2, MUL = 3, DIV = 4, LN = 5, SIN = 6, COS = 7}                   Operation_number_t;
+
+struct Op_designation_t {
+    Operation_number_t operation_number;
+    const char* operation_designation;
+};
+
+static Op_designation_t Op_designation[] = {
+    {ADD, "+"},
+    {SUB, "-"},
+    {MUL, "*"},
+    {DIV, "/"},
+    {LN,  "ln"},
+    {SIN, "sin"},
+    {COS, "cos"},
+};
 
 #define INT     1
 #define FLOAT   2
@@ -71,13 +83,11 @@ typedef enum {NUM = 0, OP = 1, VAR = 2}                                         
 #define POINTER 4
 #define STRING  5
 
-#define TREE_TYPE STRING
-
 union Tree_type_t {
     double number;
-    int operation;
+    short int operation;
     char variable;
-}
+};
 #define TREE_TYPE_SPECIFIER "%d" // ANCHOR
 
 #define MAX_STRING_NODE_VALUE_SIZE 200
@@ -95,20 +105,13 @@ typedef enum {QUIET = 0, LOUD = 1} Volume_t;
 #define MAX_MESSAGE_SIZE 200
 #define MAX_COMMAND_SIZE 200
 
-struct Node_colors_t {
-    const char* line_color;
-    const char* fill_color;
-    const char* font_color;
-};
-
 struct Tree_node_t {
-    Node_kind_t  node_kind;
+    Node_kind_t  kind;
     Tree_type_t  value;
 
     Tree_node_t* parent;
     Tree_node_t* left_branch;
     Tree_node_t* right_branch;
-    ssize_t      root_distance;
 };
 
 struct Tree_t {
@@ -153,8 +156,8 @@ Node_status_t TreeCheckNode(Tree_t* tree, Tree_node_t* node);
 Node_status_t TreeRecursiveCheckNode(Tree_t* tree, Tree_node_t* current_node, Tree_node_t* sought_node,
                                      bool* p_stop_recurse, ssize_t* p_checked_nodes_number);
 
-Tree_node_t* TreeAllocNode(Node_kind_t node_kind, Tree_type_t value, Tree_node_t* parent,
-                           Tree_node_t* left_branch, Tree_node_t* right_branch, ssize_t root_distance);
+Tree_node_t* TreeAllocNode(Tree_t* tree, Node_kind_t node_kind, Tree_type_t value, Tree_node_t* parent,
+                           Tree_node_t* left_branch, Tree_node_t* right_branch);
 
 Tree_err_t TreeVerify(Tree_t* tree, Volume_t volume,
                       const char* calling_function_name, int from_line);
@@ -180,11 +183,10 @@ void TreeCreatePng(Tree_t* tree);
 
 void TreeCreateNodes(Tree_t* tree);
 
-void SetNodeColors(Node_colors_t* node_colors,
-                   const char* line_color, const char* fill_color, const char* font_color);
-
-void TreeCreateNode(Tree_t* tree, Tree_node_t* node, Node_colors_t* node_colors);
+void TreeCreateNode(Tree_t* tree, Tree_node_t* node);
 void RecursiveTreeCreateNodes(Tree_t* tree, Tree_node_t* current_node);
+
+const char* GetDesignation(short int operation_number);
 
 void TreeCreateLinks(Tree_t* tree);
 void RecursiveCreatLinks(Tree_t* tree, Tree_node_t* current_node);
@@ -199,7 +201,7 @@ Tree_type_t TreeGetValue(Tree_node_t* tree_node) {
 }
 
 
-Tree_t* TreeInit(void) {
+Tree_t* TreeInit(void) { // TODO message for dump folder name
     Tree_t* tree = (Tree_t*)malloc(sizeof(Tree_t));
     if (tree == NULL) {
         PrintErrorMessage("Failed to allocate memory", tree);
@@ -295,11 +297,9 @@ Tree_report_t TreeAddRoot(Tree_t* tree, Node_kind_t node_kind, Tree_type_t value
     if (TREE_VERIFY(tree, LOUD) != TREE_NORMAL)
         return tree->last_function_success = FATAL_ERROR;
 
-    tree->root = TreeAllocNode(node_kind, value, NULL, NULL, NULL, 0);
+    tree->root = TreeAllocNode(tree, node_kind, value, NULL, NULL, NULL);
     if (tree->root == NULL)
         return FATAL_ERROR;
-
-    tree->size++;
 
     if (TREE_VERIFY(tree, LOUD) != TREE_NORMAL)
         return tree->last_function_success = FATAL_ERROR;
@@ -345,14 +345,11 @@ Tree_report_t TreeAddBranch(Tree_t* tree, Tree_node_t* parent_node,
         }
     )
 
-    Tree_node_t* new_node = TreeAllocNode(node_kind, value, parent_node, NULL, NULL,
-                                          parent_node->root_distance + 1);
+    Tree_node_t* new_node = TreeAllocNode(tree, node_kind, value, parent_node, NULL, NULL);
     if (new_node == NULL)
         return FATAL_ERROR;
 
     *branch = new_node;
-
-    tree->size++;
 
     if (TREE_VERIFY(tree, LOUD) != TREE_NORMAL)
         return tree->last_function_success = FATAL_ERROR;
@@ -397,21 +394,24 @@ Node_status_t TreeRecursiveCheckNode(Tree_t* tree, Tree_node_t* current_node, Tr
 }
 
 
-Tree_node_t* TreeAllocNode(Node_kind_t node_kind, Tree_type_t value, Tree_node_t* parent,
-                           Tree_node_t* left_branch, Tree_node_t* right_branch, ssize_t root_distance) {
+Tree_node_t* TreeAllocNode(Tree_t* tree, Node_kind_t node_kind, Tree_type_t value, Tree_node_t* parent,
+                           Tree_node_t* left_branch, Tree_node_t* right_branch) {
+    assert(tree != NULL);
+
     Tree_node_t* new_node = (Tree_node_t*)malloc(sizeof(Tree_node_t));
     if (new_node == NULL) {
         PrintErrorMessage("Failed to allocate memory", new_node);
         return NULL;
     }
 
-    new_node->node_kind = node_kind;
-    new_node->value = value; // ANCHOR
+    new_node->kind = node_kind;
+    new_node->value = value;
 
     new_node->parent = parent;
     new_node->left_branch = left_branch;
     new_node->right_branch = right_branch;
-    new_node->root_distance = root_distance;
+
+    tree->size++;
 
     return new_node;
 }
@@ -498,16 +498,14 @@ Tree_err_t TreeRecursiveCheckLinkError(Tree_t* tree, Tree_node_t* current_node,
         Tree_err_t right_branch_result = TREE_NORMAL;
 
         if (current_node->left_branch != NULL) {
-            if ((current_node->left_branch->parent != current_node) ||
-                ((current_node->root_distance + 1) != current_node->left_branch->root_distance))
+            if (current_node->left_branch->parent != current_node)
                 return TREE_LINK_ERROR;
 
             left_branch_result = TreeRecursiveCheckLinkError(tree, current_node->left_branch, p_stop_recurse, p_checked_nodes_number);
         }
 
         if (current_node->right_branch != NULL) {
-            if ((current_node->right_branch->parent != current_node) ||
-                ((current_node->root_distance + 1) != current_node->right_branch->root_distance))
+            if (current_node->right_branch->parent != current_node)
                 return TREE_LINK_ERROR;
 
             right_branch_result = TreeRecursiveCheckLinkError(tree, current_node->right_branch, p_stop_recurse, p_checked_nodes_number);
@@ -526,7 +524,7 @@ Tree_err_t TreeRecursiveCheckLinkError(Tree_t* tree, Tree_node_t* current_node,
 }
 
 
-void TreeGraphicDump(Tree_t* tree, const char* message) {
+void TreeGraphicDump(Tree_t* tree, const char* message = NULL) {
     assert(tree != NULL);
 
     if (tree->graphic_dump_number == 1) {
@@ -566,7 +564,9 @@ Start_log_err_t TreeStartLogging(Tree_t* tree) {
     strftime(time_suffix, MAX_TIME_SUFFIX_SIZE, "_%H_%M_%S-%d_%m_%Y", local_time);
 
     char folder_name[MAX_FOLDER_NAME_SIZE] = {};
-    sprintf(folder_name, "%s%s", TREE_DUMP_FOLDER_PREFIX, time_suffix);
+    sprintf(folder_name, "%s%d%s", TREE_DUMP_FOLDER_PREFIX, Log_counter, time_suffix);
+
+    Log_counter++;
 
     strncpy(tree->dump_folder_name, folder_name, MAX_FOLDER_NAME_SIZE);
 
@@ -604,8 +604,8 @@ Start_log_err_t TreeStartLogging(Tree_t* tree) {
         "<h1>Log</h1>\n\n"
         "<hr>\n\n",
         BACK_COLOR, BACKGROUND_IMAGE_NAME,
-        HEAD_FONT_COLOR, HEAD_FONT_COLOR, HEAD_FONT_COLOR, HEAD_FONT_COLOR, HEAD_LINE_COLOR,
-        NEXT_FILL_COLOR, HEAD_FILL_COLOR, HEAD_FONT_COLOR, HEAD_FILL_COLOR, HEAD_FONT_COLOR);
+        FRAME_COLOR, FRAME_COLOR, FRAME_COLOR, FRAME_COLOR, DARK_COLOR,
+        INFO_COLOR, BACKLIGHT_COLOR, FRAME_COLOR, BACKLIGHT_COLOR, FRAME_COLOR);
 
     return START_LOG_NORMAL;
 }
@@ -726,34 +726,15 @@ void RecursiveTreeCreateNodes(Tree_t* tree, Tree_node_t* current_node) {
     if (current_node != NULL) {
         RecursiveTreeCreateNodes(tree, current_node->left_branch);
 
-        Node_colors_t node_colors = {};
-
-        SetNodeColors(&node_colors, TAIL_LINE_COLOR, TAIL_FILL_COLOR, TAIL_FONT_COLOR); // TODO light element
-        TreeCreateNode(tree, current_node, &node_colors);
+        TreeCreateNode(tree, current_node);
 
         RecursiveTreeCreateNodes(tree, current_node->right_branch);
     }
 }
 
 
-void SetNodeColors(Node_colors_t* node_colors,
-                   const char* line_color, const char* fill_color, const char* font_color) {
-    assert(node_colors != NULL);
-
-    if (Tree_graphviz_file == NULL) {
-        printf("note from %s(), line %d: %s isn't open, %s was cancelled\n",
-               __func__, __LINE__, TREE_GRAPHVIZ_FILE_NAME, __func__);
-        return;
-    }
-
-    node_colors->line_color = line_color;
-    node_colors->fill_color = fill_color;
-    node_colors->font_color = font_color;
-}
-
-
-void TreeCreateNode(Tree_t* tree, Tree_node_t* node, Node_colors_t* node_colors) {
-    assert(tree != NULL); assert(node != NULL); assert(node_colors != NULL);
+void TreeCreateNode(Tree_t* tree, Tree_node_t* node) {
+    assert(tree != NULL); assert(node != NULL);
 
     if (Tree_graphviz_file == NULL) {
         printf("note from %s(), line %d: %s isn't open, %s was cancelled\n",
@@ -763,14 +744,51 @@ void TreeCreateNode(Tree_t* tree, Tree_node_t* node, Node_colors_t* node_colors)
 
     fprintf(Tree_graphviz_file,
         "node%p [label=<\n"
-            "\t<TABLE BORDER = \"1\" CELLBORDER = \"0\" CELLSPACING = \"0\" CELLPADDING=\"4\" STYLE = \"ROUNDED\"\n"
+            "\t<TABLE BORDER = \"1\" CELLBORDER = \"0\" CELLSPACING = \"0\" CELLPADDING=\"4\" STYLE = \"ROUNDED\"\n",
+            node);
+
+    if (node->kind == NUM)
+        fprintf(Tree_graphviz_file,
             "\tCOLOR = \"%s\"\n"
             "\tBGCOLOR = \"%s\">\n"
-            "\t<TR><TD COLSPAN = \"2\"><FONT COLOR = \"%s\">" TREE_TYPE_SPECIFIER "</FONT></TD></TR>\n"
+            "\t<TR><TD COLSPAN = \"2\"><FONT COLOR = \"%s\">%.2lf</FONT></TD></TR>\n",
+            NUM_LINE_COLOR, NUM_FILL_COLOR, NUM_FONT_COLOR, node->value.number);
+    else if (node->kind == OP)
+        fprintf(Tree_graphviz_file,
+            "\tCOLOR = \"%s\"\n"
+            "\tBGCOLOR = \"%s\">\n"
+            "\t<TR><TD COLSPAN = \"2\"><FONT COLOR = \"%s\">%s</FONT></TD></TR>\n",
+            OP_LINE_COLOR, OP_FILL_COLOR, OP_FONT_COLOR, GetDesignation(node->value.operation));
+    else if ((node->kind == VAR) && (node->value.variable == 'x'))
+        fprintf(Tree_graphviz_file,
+            "\tCOLOR = \"%s\"\n"
+            "\tBGCOLOR = \"%s\">\n"
+            "\t<TR><TD COLSPAN = \"2\"><FONT COLOR = \"%s\">%c</FONT></TD></TR>\n",
+            VAR_X_LINE_COLOR, VAR_X_FILL_COLOR, VAR_X_FONT_COLOR, node->value.variable);
+    else if ((node->kind == VAR) && (node->value.variable != 'x'))
+        fprintf(Tree_graphviz_file,
+            "\tCOLOR = \"%s\"\n"
+            "\tBGCOLOR = \"%s\">\n"
+            "\t<TR><TD COLSPAN = \"2\"><FONT COLOR = \"%s\">%c</FONT></TD></TR>\n",
+            VAR_LINE_COLOR, VAR_FILL_COLOR, VAR_FONT_COLOR, node->value.variable);
+    else
+        printf("unknown node kind %d\n", node->kind);
+
+    fprintf(Tree_graphviz_file,
             "\t</TABLE>\n"
-        ">];\n\n",
-        node, node_colors->line_color, node_colors->fill_color,
-        node_colors->font_color, node->value);
+        ">];\n\n");
+}
+
+
+const char* GetDesignation(short int operation_number) {
+    for (short int op_index = 0; op_index < (sizeof(Op_designation) / sizeof(Op_designation_t));
+         op_index++) {
+        if (Op_designation[op_index].operation_number == operation_number)
+            return Op_designation[op_index].operation_designation;
+    }
+
+    printf("unknown operation %d\n", operation_number);
+    return "";
 }
 
 
@@ -814,15 +832,14 @@ void TreeCreateLink(Tree_t* tree, Tree_node_t* from_node, Tree_node_t* to_node, 
     const char* color = NULL;
     float thickness = DEFAULT_THICKNESS;
 
-    if (((from_node->left_branch != to_node) && (from_node->right_branch != to_node)) ||
-        (to_node->root_distance != (from_node->root_distance + 1))) {
+    if ((from_node->left_branch != to_node) && (from_node->right_branch != to_node)) {
         color = LINE_ERROR_COLOR;
         thickness = ERROR_THICKNESS;
     }
     else if (div == LEFT)
-        color = LINE_POSITIVE_COLOR;
+        color = LINE_LEFT_COLOR;
     else if (div == RIGHT)
-        color = LINE_NEGATIVE_COLOR; // REVIEW red color if not double lnk with parent or not increase root distance
+        color = LINE_RIGHT_COLOR; // REVIEW red color if not double lnk with parent or not increase root distance
     else
         return;
 

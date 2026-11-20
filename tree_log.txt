@@ -1,0 +1,4 @@
+Diagnostic from TreeDestroy(), line 236: No fatal damage
+Diagnostic from TreeDelNode(), line 269: No fatal damage
+Diagnostic from TreeDestroy(), line 236: No fatal damage
+Diagnostic from TreeDelNode(), line 269: No fatal damage
