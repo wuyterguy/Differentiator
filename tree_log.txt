@@ -3,7 +3,16 @@ Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
-Diagnostic from WriteTree(), line 258: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from WriteTree(), line 276: No fatal damage
 Diagnostic from TreeDestroy(), line 239: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDestroy(), line 239: No fatal damage

@@ -1,10 +1,15 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <ctype.h>
+#include <math.h>
 #include "Tree.c"
 
-typedef enum {CORRECT = 0, INCORRECT = 1} Data_correctness_t;
+typedef enum {CORRECT = 0, INCORRECT = 1}                                      Data_correctness_t;
 typedef enum {W_TREE_NORMAL = 0, W_TREE_OPEN_ERROR = 1, W_TREE_TREE_ERROR = 2} W_tree_err_t;
+typedef enum {OPTIMIZE_SUCCESS = 0, OPTIMIZE_INCORRECT_INPUT = 1,
+              OPTIMIZE_INCORRECT_INFO = 2}                                     Optimize_report_t;
+typedef enum {NEUT_ELEM_SUCCESS = 0, NEUT_ELEM_INCORRECT_INPUT = -1}           Neut_elem_report_t;
+typedef enum {CONSTANT = 0, VARIABLE = 1, CALC_CONST_INCORRECT_INPUT = -1}     Calc_const_report_t;
 
 #define INPUT_FILE_NAME "differentiator_input.txt"
 #define OUTPUT_FILE_NAME "differentiator_output.txt"
@@ -14,7 +19,8 @@ struct Operation_t {
     Operation_number_t operation_number;
     const char* operation_designation;
     Tree_node_t* (*OperationDiff)(Tree_t*, Tree_node_t*);
-    Tree_report_t (*OperationNeElOptimize)(Tree_t*, Tree_node_t**);
+    Neut_elem_report_t (*OperationNeutElemOptimize)(Tree_t*, Tree_node_t**);
+    Calc_const_report_t (*OperationCalcConstOptimize)(Tree_t*, Tree_node_t**);
 };
 
 char* GetTextFileContent(const char* filename);
@@ -49,14 +55,26 @@ Tree_node_t* LnDiff(Tree_t* new_tree, Tree_node_t* node);
 Tree_node_t* SinDiff(Tree_t* new_tree, Tree_node_t* node);
 Tree_node_t* CosDiff(Tree_t* new_tree, Tree_node_t* node);
 
-Tree_report_t OptimizeNeutralElements(Tree_t* tree, Tree_node_t** branch);
+Optimize_report_t Optimize(Tree_t* tree);
 
-Tree_report_t AddSubNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
-Tree_report_t MulNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
-Tree_report_t DivNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
-Tree_report_t LnNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
-Tree_report_t SinNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
-Tree_report_t CosNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
+Neut_elem_report_t OptimizeNeutralElements(Tree_t* tree, Tree_node_t** branch);
+
+Neut_elem_report_t AddSubNeutElemOptimize(Tree_t* new_tree, Tree_node_t** node);
+Neut_elem_report_t MulNeutElemOptimize(Tree_t* new_tree, Tree_node_t** node);
+Neut_elem_report_t DivNeutElemOptimize(Tree_t* new_tree, Tree_node_t** node);
+Neut_elem_report_t LnNeutElemOptimize(Tree_t* new_tree, Tree_node_t** node);
+Neut_elem_report_t SinNeutElemOptimize(Tree_t* new_tree, Tree_node_t** node);
+Neut_elem_report_t CosNeutElemOptimize(Tree_t* new_tree, Tree_node_t** node);
+
+Calc_const_report_t OptimizeCalculateConstant(Tree_t* tree, Tree_node_t** branch);
+
+Calc_const_report_t AddCalcConstOptimize(Tree_t* new_tree, Tree_node_t** node);
+Calc_const_report_t SubCalcConstOptimize(Tree_t* new_tree, Tree_node_t** node);
+Calc_const_report_t MulCalcConstOptimize(Tree_t* new_tree, Tree_node_t** node);
+Calc_const_report_t DivCalcConstOptimize(Tree_t* new_tree, Tree_node_t** node);
+Calc_const_report_t LnCalcConstOptimize(Tree_t* new_tree, Tree_node_t** node);
+Calc_const_report_t SinCalcConstOptimize(Tree_t* new_tree, Tree_node_t** node);
+Calc_const_report_t CosCalcConstOptimize(Tree_t* new_tree, Tree_node_t** node);
 
 void KeepLeftBranch(Tree_t* tree, Tree_node_t** branch);
 
@@ -65,13 +83,13 @@ void KeepRightBranch(Tree_t* tree, Tree_node_t** branch);
 void ReplaceNodeByNum(Tree_t* tree, Tree_node_t** branch, double number);
 
 static Operation_t Operations[] = {
-    {ADD, "+",   &AddDiff, &AddSubNeElOptimize},
-    {SUB, "-",   &SubDiff, &AddSubNeElOptimize},
-    {MUL, "*",   &MulDiff, &MulNeElOptimize},
-    {DIV, "/",   &DivDiff, &DivNeElOptimize},
-    {LN,  "ln",  &LnDiff,  &LnNeElOptimize},
-    {SIN, "sin", &SinDiff, &SinNeElOptimize},
-    {COS, "cos", &CosDiff, &CosNeElOptimize},
+    {ADD, "+",   &AddDiff, &AddSubNeutElemOptimize, &AddCalcConstOptimize},
+    {SUB, "-",   &SubDiff, &AddSubNeutElemOptimize, &SubCalcConstOptimize},
+    {MUL, "*",   &MulDiff, &MulNeutElemOptimize,    &MulCalcConstOptimize},
+    {DIV, "/",   &DivDiff, &DivNeutElemOptimize,    &DivCalcConstOptimize},
+    {LN,  "ln",  &LnDiff,  &LnNeutElemOptimize,     &LnCalcConstOptimize},
+    {SIN, "sin", &SinDiff, &SinNeutElemOptimize,    &SinCalcConstOptimize},
+    {COS, "cos", &CosDiff, &CosNeutElemOptimize,    &CosCalcConstOptimize},
 };
 
 #define NEW_TREE new_tree // must be named as one in Diff() // STUB
@@ -115,9 +133,9 @@ int main() {
 
     TreeGraphicDump(new_tree, "new tree");
 
-    OptimizeNeutralElements(new_tree, &new_tree->root);
+    Optimize(new_tree);
 
-    TreeGraphicDump(new_tree, "new tree");
+    TreeGraphicDump(new_tree, "optimize");
 
     WriteTree(new_tree, OUTPUT_FILE_NAME);
 
@@ -475,54 +493,91 @@ Tree_node_t* DCLNode(Tree_t* new_tree, Node_kind_t node_kind, Tree_type_t value,
 }
 
 
-Tree_report_t OptimizeNeutralElements(Tree_t* tree, Tree_node_t** branch) {
+Optimize_report_t Optimize(Tree_t* tree) {
     assert(tree != NULL);
 
+    int optimize_functions_count = 2;
+    int optimize_function_number = 0;
+    int unchanging_count = 0;
+    int mem_size = 0;
+
+    while (unchanging_count < optimize_functions_count) {
+        mem_size = tree->size;
+
+        switch (optimize_function_number) {
+            case 0:
+                if (OptimizeNeutralElements(tree, &tree->root) == NEUT_ELEM_INCORRECT_INPUT)
+                    return OPTIMIZE_INCORRECT_INPUT;
+                break;
+            case 1:
+                if (OptimizeCalculateConstant(tree, &tree->root) == CALC_CONST_INCORRECT_INPUT)
+                    return OPTIMIZE_INCORRECT_INPUT;
+                break;
+            default:
+                printf("incorrect optimize function number %d\n", optimize_function_number);
+                return OPTIMIZE_INCORRECT_INFO;
+                break;
+        }
+
+        optimize_function_number = (optimize_function_number + 1) % optimize_functions_count;
+
+        if (tree->size == mem_size)
+            unchanging_count++;
+        else
+            unchanging_count = 0;
+    }
+
+    return OPTIMIZE_SUCCESS;
+}
+
+
+Neut_elem_report_t OptimizeNeutralElements(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+
     if (*branch != NULL) {
-        if((OptimizeNeutralElements(tree, &(*branch)->left_branch) != SUCCESS) ||
-           (OptimizeNeutralElements(tree, &(*branch)->right_branch) != SUCCESS))
-            return INCORRECT_INPUT;
+        if((OptimizeNeutralElements(tree, &(*branch)->left_branch) != NEUT_ELEM_SUCCESS) ||
+           (OptimizeNeutralElements(tree, &(*branch)->right_branch) != NEUT_ELEM_SUCCESS))
+            return NEUT_ELEM_INCORRECT_INPUT;
 
         if ((*branch)->kind == OP) {
             for (short int op_index = 0; op_index < (sizeof(Operations) / sizeof(Operation_t));
                  op_index++) {
                 if (Operations[op_index].operation_number == (*branch)->value.operation)
-                    return Operations[op_index].OperationNeElOptimize(tree, branch);
+                    return Operations[op_index].OperationNeutElemOptimize(tree, branch);
             }
 
             printf("unknown operation %d\n", (*branch)->value.operation);
-            return INCORRECT_INPUT;
+            return NEUT_ELEM_INCORRECT_INPUT;
         }
     }
 
-    return SUCCESS;
+    return NEUT_ELEM_SUCCESS;
 }
 
-Tree_report_t AddSubNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+Neut_elem_report_t AddSubNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
     assert(*branch != NULL); // important
 
     if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
         if (((*branch)->left_branch->kind == NUM) && ((*branch)->left_branch->value.number == 0)) {
             KeepRightBranch(tree, branch);
-            return SUCCESS;
+            return NEUT_ELEM_SUCCESS;
         }
 
         if (((*branch)->right_branch->kind == NUM) && ((*branch)->right_branch->value.number == 0)) {
             KeepLeftBranch(tree, branch);
-            return SUCCESS;
+            return NEUT_ELEM_SUCCESS;
         }
     }
     else {
-        printf("GG3\n");
         printf("too few operands for add/sub or its type is incorrect\n");
-        return INCORRECT_INPUT;
+        return NEUT_ELEM_INCORRECT_INPUT;
     }
 
-    return SUCCESS;
+    return NEUT_ELEM_SUCCESS;
 }
 
-Tree_report_t MulNeElOptimize(Tree_t* tree, Tree_node_t** branch) { // FIXME zapominat size ctob proverit izmeneniya
+Neut_elem_report_t MulNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) { // FIXME zapominat size ctob proverit izmeneniya
     assert(tree != NULL); assert(branch != NULL);
     assert(*branch != NULL); // important
 
@@ -530,36 +585,36 @@ Tree_report_t MulNeElOptimize(Tree_t* tree, Tree_node_t** branch) { // FIXME zap
         if ((*branch)->left_branch->kind == NUM) {
             if ((*branch)->left_branch->value.number == 1) {
                 KeepRightBranch(tree, branch);
-                return SUCCESS;
+                return NEUT_ELEM_SUCCESS;
             }
 
             if ((*branch)->left_branch->value.number == 0) {
                 KeepLeftBranch(tree, branch);
-                return SUCCESS;
+                return NEUT_ELEM_SUCCESS;
             }
         }
 
         if ((*branch)->right_branch->kind == NUM) {
             if ((*branch)->right_branch->value.number == 1) {
                 KeepLeftBranch(tree, branch);
-                return SUCCESS;
+                return NEUT_ELEM_SUCCESS;
             }
 
             if ((*branch)->right_branch->value.number == 0) {
                 KeepRightBranch(tree, branch);
-                return SUCCESS;
+                return NEUT_ELEM_SUCCESS;
             }
         }
     }
     else {
         printf("too few operands for mul or its type is incorrect\n");
-        return INCORRECT_INPUT;
+        return NEUT_ELEM_INCORRECT_INPUT;
     }
 
-    return SUCCESS;
+    return NEUT_ELEM_SUCCESS;
 }
 
-Tree_report_t DivNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+Neut_elem_report_t DivNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
     assert(*branch != NULL); // important
 
@@ -567,29 +622,29 @@ Tree_report_t DivNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
         if ((*branch)->right_branch->kind == NUM) {
             if ((*branch)->right_branch->value.number == 0) {
                 printf("division by zero\n");
-                return INCORRECT_INPUT;
+                return NEUT_ELEM_INCORRECT_INPUT;
             }
 
             if ((*branch)->right_branch->value.number == 1) {
                 KeepLeftBranch(tree, branch);
-                return SUCCESS;
+                return NEUT_ELEM_SUCCESS;
             }
         }
 
         if (((*branch)->left_branch->kind == NUM) && ((*branch)->left_branch->value.number == 0)) {
             KeepLeftBranch(tree, branch);
-            return SUCCESS;
+            return NEUT_ELEM_SUCCESS;
         }
     }
     else {
         printf("too few operands for div or its type is incorrect\n");
-        return INCORRECT_INPUT;
+        return NEUT_ELEM_INCORRECT_INPUT;
     }
 
-    return SUCCESS;
+    return NEUT_ELEM_SUCCESS;
 }
 
-Tree_report_t LnNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+Neut_elem_report_t LnNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
     assert(*branch != NULL); // important
 
@@ -597,58 +652,239 @@ Tree_report_t LnNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
         if ((*branch)->right_branch->kind == NUM) {
             if ((*branch)->right_branch->value.number <= 0) {
                 printf("not positive number as operand of ln\n");
-                return INCORRECT_INPUT;
+                return NEUT_ELEM_INCORRECT_INPUT;
             }
 
             if ((*branch)->right_branch->value.number == 1) {
                 ReplaceNodeByNum(tree, branch, 0);
-                return SUCCESS;
+                return NEUT_ELEM_SUCCESS;
             }
         }
     }
     else {
         printf("wrong count of operands for ln or its type is incorrect\n");
-        return INCORRECT_INPUT;
+        return NEUT_ELEM_INCORRECT_INPUT;
     }
 
-    return SUCCESS;
+    return NEUT_ELEM_SUCCESS;
 }
 
-Tree_report_t SinNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+Neut_elem_report_t SinNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
     assert(*branch != NULL); // important
 
     if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
         if (((*branch)->right_branch->kind == NUM) && ((*branch)->right_branch->value.number == 0)) {
             KeepRightBranch(tree, branch);
-            return SUCCESS;
+            return NEUT_ELEM_SUCCESS;
         }
     }
     else {
         printf("wrong count of operands for sin or its type is incorrect\n");
-        return INCORRECT_INPUT;
+        return NEUT_ELEM_INCORRECT_INPUT;
     }
 
-    return SUCCESS;
+    return NEUT_ELEM_SUCCESS;
 }
 
-Tree_report_t CosNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+Neut_elem_report_t CosNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
     assert(*branch != NULL); // important
 
     if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
         if (((*branch)->right_branch->kind == NUM) && ((*branch)->right_branch->value.number == 0)) {
             ReplaceNodeByNum(tree, branch, 1);
-            return SUCCESS;
+            return NEUT_ELEM_SUCCESS;
         }
     }
     else {
         printf("wrong count of operands cos ln or its type is incorrect\n");
-        return INCORRECT_INPUT;
+        return NEUT_ELEM_INCORRECT_INPUT;
     }
 
-    return SUCCESS;
+    return NEUT_ELEM_SUCCESS;
 }
+
+
+Calc_const_report_t OptimizeCalculateConstant(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+
+    if (*branch != NULL) {
+        Calc_const_report_t left_result = CALC_CONST_INCORRECT_INPUT;
+        Calc_const_report_t right_result = CALC_CONST_INCORRECT_INPUT;
+
+        if(((left_result = OptimizeCalculateConstant(tree, &(*branch)->left_branch)) == CALC_CONST_INCORRECT_INPUT) ||
+           ((right_result = OptimizeCalculateConstant(tree, &(*branch)->right_branch)) == CALC_CONST_INCORRECT_INPUT))
+            return CALC_CONST_INCORRECT_INPUT;
+
+        if ((left_result != CONSTANT) || (right_result != CONSTANT))
+            return VARIABLE;
+
+        if ((*branch)->kind == OP) {
+            for (short int op_index = 0; op_index < (sizeof(Operations) / sizeof(Operation_t));
+                 op_index++) {
+                if (Operations[op_index].operation_number == (*branch)->value.operation)
+                    return Operations[op_index].OperationCalcConstOptimize(tree, branch);
+            }
+
+            printf("unknown operation %d\n", (*branch)->value.operation);
+            return CALC_CONST_INCORRECT_INPUT;
+        }
+        else if ((*branch)->kind == NUM)
+            return CONSTANT;
+        else if ((*branch)->kind == VAR)
+            return VARIABLE;
+        else {
+            printf("unknown node kind %d\n", (*branch)->kind);
+            return CALC_CONST_INCORRECT_INPUT;
+        }
+    }
+
+    return CONSTANT;
+}
+
+Calc_const_report_t AddCalcConstOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
+        if (((*branch)->left_branch->kind == NUM) && ((*branch)->right_branch->kind == NUM)) {
+            ReplaceNodeByNum(tree, branch, (*branch)->left_branch->value.number +
+                                           (*branch)->right_branch->value.number);
+            return CONSTANT;
+        }
+    }
+    else {
+        printf("too few operands for add/sub or its type is incorrect\n");
+        return CALC_CONST_INCORRECT_INPUT;
+    }
+
+    return VARIABLE;
+}
+
+Calc_const_report_t SubCalcConstOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
+        if (((*branch)->left_branch->kind == NUM) && ((*branch)->right_branch->kind == NUM)) {
+            ReplaceNodeByNum(tree, branch, (*branch)->left_branch->value.number -
+                                           (*branch)->right_branch->value.number);
+            return CONSTANT;
+        }
+    }
+    else {
+        printf("too few operands for add/sub or its type is incorrect\n");
+        return CALC_CONST_INCORRECT_INPUT;
+    }
+
+    return VARIABLE;
+}
+
+Calc_const_report_t MulCalcConstOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
+        if (((*branch)->left_branch->kind == NUM) && ((*branch)->right_branch->kind == NUM)) {
+            ReplaceNodeByNum(tree, branch, (*branch)->left_branch->value.number *
+                                           (*branch)->right_branch->value.number);
+            return CONSTANT;
+        }
+    }
+    else {
+        printf("too few operands for mul or its type is incorrect\n");
+        return CALC_CONST_INCORRECT_INPUT;
+    }
+
+    return VARIABLE;
+}
+
+Calc_const_report_t DivCalcConstOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
+        if ((*branch)->right_branch->kind == NUM) {
+            if ((*branch)->right_branch->value.number == 0) {
+                printf("division by zero\n");
+                return CALC_CONST_INCORRECT_INPUT;
+            }
+
+            if ((*branch)->right_branch->kind == NUM) {
+                ReplaceNodeByNum(tree, branch, (*branch)->left_branch->value.number /
+                                               (*branch)->right_branch->value.number);
+                return CONSTANT;
+            }
+        }
+    }
+    else {
+        printf("too few operands for div or its type is incorrect\n");
+        return CALC_CONST_INCORRECT_INPUT;
+    }
+
+    return VARIABLE;
+}
+
+Calc_const_report_t LnCalcConstOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
+        if ((*branch)->right_branch->kind == NUM) {
+            if ((*branch)->right_branch->value.number <= 0) {
+                printf("not positive number as operand of ln\n");
+                return CALC_CONST_INCORRECT_INPUT;
+            }
+
+            ReplaceNodeByNum(tree, branch, log((*branch)->right_branch->value.number));
+            return CONSTANT;
+        }
+    }
+    else {
+        printf("wrong count of operands for ln or its type is incorrect\n");
+        return CALC_CONST_INCORRECT_INPUT;
+    }
+
+    return VARIABLE;
+}
+
+Calc_const_report_t SinCalcConstOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
+        if ((*branch)->right_branch->kind == NUM) {
+            ReplaceNodeByNum(tree, branch, sin((*branch)->right_branch->value.number));
+            return CONSTANT;
+        }
+    }
+    else {
+        printf("wrong count of operands for sin or its type is incorrect\n");
+        return CALC_CONST_INCORRECT_INPUT;
+    }
+
+    return VARIABLE;
+}
+
+Calc_const_report_t CosCalcConstOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
+        if ((*branch)->right_branch->kind == NUM) {
+            ReplaceNodeByNum(tree, branch, cos((*branch)->right_branch->value.number));
+            return CONSTANT;
+        }
+    }
+    else {
+        printf("wrong count of operands cos ln or its type is incorrect\n");
+        return CALC_CONST_INCORRECT_INPUT;
+    }
+
+    return VARIABLE;
+}
+
 
 void KeepLeftBranch(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
