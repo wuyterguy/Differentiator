@@ -13,6 +13,7 @@ struct Operation_t {
     Operation_number_t operation_number;
     const char* operation_designation;
     Tree_node_t* (*OperationDiff)(Tree_t*, Tree_node_t*);
+    Tree_report_t (*OperationNeElOptimize)(Tree_t*, Tree_node_t**);
 };
 
 char* GetTextFileContent(const char* filename);
@@ -33,28 +34,40 @@ Tree_node_t* Diff(Tree_t* new_tree, Tree_node_t* node);
 
 Tree_node_t* Copy(Tree_t* new_tree, Tree_node_t* node);
 
+Tree_node_t* DCLNode(Tree_t* new_tree, Node_kind_t node_kind, Tree_type_t value,
+                     Tree_node_t* left_branch, Tree_node_t* right_branch);
+
 Tree_node_t* AddDiff(Tree_t* new_tree, Tree_node_t* node);
-
 Tree_node_t* SubDiff(Tree_t* new_tree, Tree_node_t* node);
-
 Tree_node_t* MulDiff(Tree_t* new_tree, Tree_node_t* node);
-
 Tree_node_t* DivDiff(Tree_t* new_tree, Tree_node_t* node);
-
 Tree_node_t* LnDiff(Tree_t* new_tree, Tree_node_t* node);
-
 Tree_node_t* SinDiff(Tree_t* new_tree, Tree_node_t* node);
-
 Tree_node_t* CosDiff(Tree_t* new_tree, Tree_node_t* node);
 
+Tree_report_t OptimizeNeutralElements(Tree_t* tree, Tree_node_t** branch);
+
+Tree_report_t AddSubNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
+Tree_report_t MulNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
+Tree_report_t DivNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
+Tree_report_t LnNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
+Tree_report_t SinNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
+Tree_report_t CosNeElOptimize(Tree_t* new_tree, Tree_node_t** node);
+
+void KeepLeftBranch(Tree_t* tree, Tree_node_t** branch);
+
+void KeepRightBranch(Tree_t* tree, Tree_node_t** branch);
+
+void ReplaceNodeByNum(Tree_t* tree, Tree_node_t** branch, double number);
+
 static Operation_t Operations[] = {
-    {ADD, "+",   &AddDiff},
-    {SUB, "-",   &SubDiff},
-    {MUL, "*",   &MulDiff},
-    {DIV, "/",   &DivDiff},
-    {LN,  "ln",  &LnDiff},
-    {SIN, "sin", &SinDiff},
-    {COS, "cos", &CosDiff},
+    {ADD, "+",   &AddDiff, &AddSubNeElOptimize},
+    {SUB, "-",   &SubDiff, &AddSubNeElOptimize},
+    {MUL, "*",   &MulDiff, &MulNeElOptimize},
+    {DIV, "/",   &DivDiff, &DivNeElOptimize},
+    {LN,  "ln",  &LnDiff,  &LnNeElOptimize},
+    {SIN, "sin", &SinDiff, &SinNeElOptimize},
+    {COS, "cos", &CosDiff, &CosNeElOptimize},
 };
 
 #define NEW_TREE new_tree // must be named as one in Diff() // STUB
@@ -87,11 +100,6 @@ static Operation_t Operations[] = {
 #define _CR\
     Copy(NEW_TREE, NODE->right_branch)
 
-Tree_node_t* Copy(Tree_t* new_tree, Tree_node_t* node);
-
-Tree_node_t* DCLNode(Tree_t* new_tree, Node_kind_t node_kind, Tree_type_t value,
-                     Tree_node_t* left_branch, Tree_node_t* right_branch);
-
 
 int main() {
     Tree_t* origin_tree = ReadTree(DATA_FILE_NAME);
@@ -100,6 +108,11 @@ int main() {
     TreeGraphicDump(origin_tree, "origin tree");
 
     Diff(new_tree, origin_tree->root);
+
+    TreeGraphicDump(new_tree, "new tree");
+
+    OptimizeNeutralElements(new_tree, &new_tree->root);
+
     TreeGraphicDump(new_tree, "new tree");
 
     TreeDestroy(origin_tree);
@@ -181,7 +194,7 @@ Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tre
 
     SkipSpaces(p_i_ptr);
     if (*(*p_i_ptr)++ != '(') {
-        printf("<incorrect bracket notation %c\n", *(*p_i_ptr - 1));
+        printf("incorrect open notation '%c'\n", *(*p_i_ptr - 1));
         return INCORRECT;
     }
 
@@ -197,23 +210,29 @@ Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tre
             return INCORRECT;
         }
 
-        if (RecursiveReadTree(tree, *branch, &(*branch)->left_branch, buffer, p_i_ptr) != CORRECT)
-            return INCORRECT;
-
-        if (GetValue(p_i_ptr, buffer)[0] == '\0') {
-            printf("there isn't node name\n");
-            return INCORRECT;
+        if (buffer[0] != '\0') {
+            SetNodeValueAssignment(*branch, buffer);
+            *p_i_ptr += offset;
         }
+        else {
+            if (RecursiveReadTree(tree, *branch, &(*branch)->left_branch, buffer, p_i_ptr) != CORRECT)
+                return INCORRECT;
 
-        SetNodeValueAssignment(*branch, buffer);
+            if (GetValue(p_i_ptr, buffer)[0] == '\0') {
+                printf("there isn't node name\n");
+                return INCORRECT;
+            }
 
-        if (RecursiveReadTree(tree, *branch, &(*branch)->right_branch, buffer, p_i_ptr) != CORRECT)
-            return INCORRECT;
+            SetNodeValueAssignment(*branch, buffer);
+
+            if (RecursiveReadTree(tree, *branch, &(*branch)->right_branch, buffer, p_i_ptr) != CORRECT)
+                return INCORRECT;
+        }
     }
 
     SkipSpaces(p_i_ptr);
     if (*(*p_i_ptr)++ != ')') {
-        printf(">incorrect bracket notation %c\n", *(*p_i_ptr - 1));
+        printf("incorrect close bracket notation '%c'\n", *(*p_i_ptr - 1));
         return INCORRECT;
     }
 
@@ -253,7 +272,7 @@ Data_correctness_t SetNodeValueAssignment(Tree_node_t* node, char* buffer) {
 }
 
 
-bool CheckNil(char* i_ptr, char* buffer, ssize_t* p_offset) { // FIXME replace extra nil
+bool CheckNil(char* i_ptr, char* buffer, ssize_t* p_offset) { // REVIEW replace extra nil
     assert(i_ptr != NULL);
 
     char* i_ptr_fetch = i_ptr;
@@ -403,4 +422,217 @@ Tree_node_t* DCLNode(Tree_t* new_tree, Node_kind_t node_kind, Tree_type_t value,
     new_tree->root = new_node;
 
     return new_node;
+}
+
+
+Tree_report_t OptimizeNeutralElements(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL);
+
+    if (*branch != NULL) {
+        if((OptimizeNeutralElements(tree, &(*branch)->left_branch) != SUCCESS) ||
+           (OptimizeNeutralElements(tree, &(*branch)->right_branch) != SUCCESS))
+            return INCORRECT_INPUT;
+
+        if ((*branch)->kind == OP) {
+            for (short int op_index = 0; op_index < (sizeof(Operations) / sizeof(Operation_t));
+                 op_index++) {
+                if (Operations[op_index].operation_number == (*branch)->value.operation)
+                    return Operations[op_index].OperationNeElOptimize(tree, branch);
+            }
+
+            printf("unknown operation %d\n", (*branch)->value.operation);
+            return INCORRECT_INPUT;
+        }
+    }
+
+    return SUCCESS;
+}
+
+Tree_report_t AddSubNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
+        if (((*branch)->left_branch->kind == NUM) && ((*branch)->left_branch->value.number == 0)) {
+            KeepRightBranch(tree, branch);
+            return SUCCESS;
+        }
+
+        if (((*branch)->right_branch->kind == NUM) && ((*branch)->right_branch->value.number == 0)) {
+            KeepLeftBranch(tree, branch);
+            return SUCCESS;
+        }
+    }
+    else {
+        printf("GG3\n");
+        printf("too few operands for add/sub or its type is incorrect\n");
+        return INCORRECT_INPUT;
+    }
+
+    return SUCCESS;
+}
+
+Tree_report_t MulNeElOptimize(Tree_t* tree, Tree_node_t** branch) { // FIXME zapominat size ctob proverit izmeneniya
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
+        if ((*branch)->left_branch->kind == NUM) {
+            if ((*branch)->left_branch->value.number == 1) {
+                KeepRightBranch(tree, branch);
+                return SUCCESS;
+            }
+
+            if ((*branch)->left_branch->value.number == 0) {
+                KeepLeftBranch(tree, branch);
+                return SUCCESS;
+            }
+        }
+
+        if ((*branch)->right_branch->kind == NUM) {
+            if ((*branch)->right_branch->value.number == 1) {
+                KeepLeftBranch(tree, branch);
+                return SUCCESS;
+            }
+
+            if ((*branch)->right_branch->value.number == 0) {
+                KeepRightBranch(tree, branch);
+                return SUCCESS;
+            }
+        }
+    }
+    else {
+        printf("too few operands for mul or its type is incorrect\n");
+        return INCORRECT_INPUT;
+    }
+
+    return SUCCESS;
+}
+
+Tree_report_t DivNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch != NULL) && ((*branch)->right_branch != NULL)) {
+        if ((*branch)->right_branch->kind == NUM) {
+            if ((*branch)->right_branch->value.number == 0) {
+                printf("division by zero\n");
+                return INCORRECT_INPUT;
+            }
+
+            if ((*branch)->right_branch->value.number == 1) {
+                KeepLeftBranch(tree, branch);
+                return SUCCESS;
+            }
+        }
+
+        if (((*branch)->left_branch->kind == NUM) && ((*branch)->left_branch->value.number == 0)) {
+            KeepLeftBranch(tree, branch);
+            return SUCCESS;
+        }
+    }
+    else {
+        printf("too few operands for div or its type is incorrect\n");
+        return INCORRECT_INPUT;
+    }
+
+    return SUCCESS;
+}
+
+Tree_report_t LnNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
+        if ((*branch)->right_branch->kind == NUM) {
+            if ((*branch)->right_branch->value.number <= 0) {
+                printf("not positive number as operand of ln\n");
+                return INCORRECT_INPUT;
+            }
+
+            if ((*branch)->right_branch->value.number == 1) {
+                ReplaceNodeByNum(tree, branch, 0);
+                return SUCCESS;
+            }
+        }
+    }
+    else {
+        printf("wrong count of operands for ln or its type is incorrect\n");
+        return INCORRECT_INPUT;
+    }
+
+    return SUCCESS;
+}
+
+Tree_report_t SinNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
+        if (((*branch)->right_branch->kind == NUM) && ((*branch)->right_branch->value.number == 0)) {
+            KeepRightBranch(tree, branch);
+            return SUCCESS;
+        }
+    }
+    else {
+        printf("wrong count of operands for sin or its type is incorrect\n");
+        return INCORRECT_INPUT;
+    }
+
+    return SUCCESS;
+}
+
+Tree_report_t CosNeElOptimize(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    if (((*branch)->left_branch == NULL) && ((*branch)->right_branch != NULL)) {
+        if (((*branch)->right_branch->kind == NUM) && ((*branch)->right_branch->value.number == 0)) {
+            ReplaceNodeByNum(tree, branch, 1);
+            return SUCCESS;
+        }
+    }
+    else {
+        printf("wrong count of operands cos ln or its type is incorrect\n");
+        return INCORRECT_INPUT;
+    }
+
+    return SUCCESS;
+}
+
+void KeepLeftBranch(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    TreeDelBranch(tree, (*branch)->right_branch);
+
+    Tree_node_t* mem_node = *branch;
+
+    (*branch)->left_branch->parent = (*branch)->parent;
+    *branch = (*branch)->left_branch;
+
+    TreeFreeNode(tree, mem_node);
+}
+
+void KeepRightBranch(Tree_t* tree, Tree_node_t** branch) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    TreeDelBranch(tree, (*branch)->left_branch);
+
+    Tree_node_t* mem_node = *branch;
+
+    (*branch)->right_branch->parent = (*branch)->parent;
+    *branch = (*branch)->right_branch;
+
+    TreeFreeNode(tree, mem_node);
+}
+
+void ReplaceNodeByNum(Tree_t* tree, Tree_node_t** branch, double number) {
+    assert(tree != NULL); assert(branch != NULL);
+    assert(*branch != NULL); // important
+
+    Tree_node_t* mem_node = (*branch)->parent;
+    TreeDelBranch(tree, *branch);
+    *branch = TreeAllocNode(tree, NUM, {.number = number}, mem_node, NULL, NULL);
 }

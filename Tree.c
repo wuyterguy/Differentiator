@@ -94,7 +94,7 @@ union Tree_type_t {
 
 typedef enum {QUIET = 0, LOUD = 1} Volume_t;
 
-#define TREE_DUMP_FOLDER_PREFIX "dump"
+#define TREE_DUMP_FOLDER_PREFIX "Dump"  // REVIEW folder fol folders
 #define BACKGROUND_IMAGE_NAME "ArimaKana.png"
 
 #define INCORRECT_INDEX -1
@@ -138,8 +138,9 @@ Tree_t* TreeInit(void);
 
 Tree_report_t TreeDestroy(Tree_t* tree);
 
-Tree_report_t TreeDelNode(Tree_t* tree, Tree_node_t* node);
+Tree_report_t TreeDelBranch(Tree_t* tree, Tree_node_t* node);
 void TreeRecursiveFree(Tree_t* tree, Tree_node_t* current_node);
+void TreeFreeNode(Tree_t* tree, Tree_node_t* node);
 
 Tree_report_t TreeAddRoot(Tree_t* tree, Node_kind_t node_kind, Tree_type_t value);
 
@@ -236,7 +237,7 @@ Tree_report_t TreeDestroy(Tree_t* tree) {
     if (TREE_VERIFY(tree, LOUD) != TREE_NORMAL)
         return tree->last_function_success = FATAL_ERROR;
 
-    TreeDelNode(tree, tree->root);
+    TreeDelBranch(tree, tree->root);
 
     if (tree->graphic_dump_number > 1)
         fclose(Tree_html_log_file);
@@ -247,7 +248,7 @@ Tree_report_t TreeDestroy(Tree_t* tree) {
 }
 
 
-Tree_report_t TreeDelNode(Tree_t* tree, Tree_node_t* node) {
+Tree_report_t TreeDelBranch(Tree_t* tree, Tree_node_t* node) {
     assert(tree != NULL);
 
     if (node != tree->root) {
@@ -279,9 +280,16 @@ void TreeRecursiveFree(Tree_t* tree, Tree_node_t* current_node) {
         TreeRecursiveFree(tree, current_node->left_branch); // REVIEW set to zero left or right for parent
         TreeRecursiveFree(tree, current_node->right_branch);
 
-        free(current_node);
+        TreeFreeNode(tree, current_node);
         tree->size--;
     }
+}
+
+void TreeFreeNode(Tree_t* tree, Tree_node_t* node) {
+    assert(tree != NULL); assert(node != NULL);
+
+    free(node);
+    tree->size--;
 }
 
 
@@ -427,7 +435,8 @@ Tree_err_t TreeVerify(Tree_t* tree, Volume_t volume,
     ONDEB(
         if (volume == LOUD) {
             char message[MAX_MESSAGE_SIZE];
-            sprintf(message, "Diagnostic from %s(), line %d", calling_function_name, from_line);
+            snprintf(message, sizeof(message), "Diagnostic from %s(), line %d",
+                     calling_function_name, from_line);
 
             //TreeGraphicDump(tree, message);
         }
@@ -564,19 +573,22 @@ Start_log_err_t TreeStartLogging(Tree_t* tree) {
     strftime(time_suffix, MAX_TIME_SUFFIX_SIZE, "_%H_%M_%S-%d_%m_%Y", local_time);
 
     char folder_name[MAX_FOLDER_NAME_SIZE] = {};
-    sprintf(folder_name, "%s%d%s", TREE_DUMP_FOLDER_PREFIX, Log_counter, time_suffix);
+    snprintf(folder_name, sizeof(folder_name), "%s%s-%d",
+             TREE_DUMP_FOLDER_PREFIX, time_suffix, Log_counter);
 
     Log_counter++;
 
     strncpy(tree->dump_folder_name, folder_name, MAX_FOLDER_NAME_SIZE);
 
     char command[MAX_COMMAND_SIZE] = {};
-    sprintf(command, "mkdir %s 2>nul", folder_name);
+    snprintf(command, sizeof(command), "mkdir \"%s/%s\" 2>nul",
+             TREE_DUMP_FOLDER_PREFIX, folder_name);
 
     system(command);
 
     char html_log_file_path[MAX_FILE_NAME_SIZE] = {};
-    sprintf(html_log_file_path, "%s/%s", folder_name, TREE_HTML_LOG_FILE_NAME);
+    snprintf(html_log_file_path, sizeof(html_log_file_path), "%s/%s/%s",
+            TREE_DUMP_FOLDER_PREFIX, folder_name, TREE_HTML_LOG_FILE_NAME);
 
     Tree_html_log_file = fopen(html_log_file_path, "w");
     if (Tree_html_log_file == NULL) {
@@ -674,11 +686,11 @@ void TreeCreateGraphic(Tree_t* tree) {
     Tree_graphviz_file = NULL;
 
     char dump_file_name[MAX_FILE_NAME_SIZE] = {};
-    sprintf(dump_file_name, "dump%d.png", tree->graphic_dump_number);
+    snprintf(dump_file_name, sizeof(dump_file_name), "dump%d.png", tree->graphic_dump_number);
 
     char command[MAX_COMMAND_SIZE] = {};
-    sprintf(command, "dot -Tpng %s -o %s/%s",
-            TREE_GRAPHVIZ_FILE_NAME, tree->dump_folder_name, dump_file_name);
+    snprintf(command, sizeof(command), "dot -Tpng \"%s\" -o \"%s/%s/%s\"",
+             TREE_GRAPHVIZ_FILE_NAME, TREE_DUMP_FOLDER_PREFIX, tree->dump_folder_name, dump_file_name);
 
     system(command);
 
