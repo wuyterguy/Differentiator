@@ -4,10 +4,11 @@
 #include "Tree.c"
 
 typedef enum {CORRECT = 0, INCORRECT = 1} Data_correctness_t;
+typedef enum {W_TREE_NORMAL = 0, W_TREE_OPEN_ERROR = 1, W_TREE_TREE_ERROR = 2} W_tree_err_t;
 
-#define DATA_FILE_NAME "differentiator_data.txt"
+#define INPUT_FILE_NAME "differentiator_input.txt"
+#define OUTPUT_FILE_NAME "differentiator_output.txt"
 #define MAX_VALUE_SIZE 200
-#define NIL "#"
 
 struct Operation_t {
     Operation_number_t operation_number;
@@ -21,6 +22,9 @@ char* GetTextFileContent(const char* filename);
 Tree_t* ReadTree(const char* filename);
 Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tree_node_t** branch,
                                      char* buffer, char** p_i_ptr);
+
+W_tree_err_t WriteTree(Tree_t* tree, const char* filename);
+void RecursiveWriteTree(FILE* output_file, Tree_node_t* current_node);
 
 Data_correctness_t SetNodeValueAssignment(Tree_node_t* node, char* buffer);
 
@@ -102,7 +106,7 @@ static Operation_t Operations[] = {
 
 
 int main() {
-    Tree_t* origin_tree = ReadTree(DATA_FILE_NAME);
+    Tree_t* origin_tree = ReadTree(INPUT_FILE_NAME);
     Tree_t* new_tree = TreeInit();
 
     TreeGraphicDump(origin_tree, "origin tree");
@@ -114,6 +118,8 @@ int main() {
     OptimizeNeutralElements(new_tree, &new_tree->root);
 
     TreeGraphicDump(new_tree, "new tree");
+
+    WriteTree(new_tree, OUTPUT_FILE_NAME);
 
     TreeDestroy(origin_tree);
     TreeDestroy(new_tree);
@@ -237,6 +243,50 @@ Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tre
     }
 
     return CORRECT;
+}
+
+
+W_tree_err_t WriteTree(Tree_t* tree, const char* filename) { // REVIEW nil
+    assert(tree != NULL); assert(filename != NULL);
+
+    FILE* output_file = fopen(filename, "w");
+    if (output_file == NULL) {
+        PrintErrorMessage("Failed to open with \"w\" permission", output_file);
+        return W_TREE_OPEN_ERROR;
+    }
+
+    if (TREE_VERIFY(tree, LOUD) != TREE_NORMAL)
+        return W_TREE_TREE_ERROR;
+
+    RecursiveWriteTree(output_file, tree->root);
+
+    fclose(output_file);
+    return W_TREE_NORMAL;
+}
+
+void RecursiveWriteTree(FILE* output_file, Tree_node_t* current_node) {
+    assert(output_file != NULL);
+
+    if (current_node != NULL) {
+        fputc('(', output_file);
+        RecursiveWriteTree(output_file, current_node->left_branch);
+
+        if (current_node->kind == NUM)
+            fprintf(output_file, "%lf", current_node->value.number);
+        else if (current_node->kind == OP)
+            fprintf(output_file, "%s", GetDesignation(current_node->value.operation));
+        else if (current_node->kind == VAR)
+            fprintf(output_file, "%c", current_node->value.variable);
+        else {
+            printf("unknown node kind %d, it will be written as %s\n", current_node->kind, NIL);
+            fprintf(output_file, "%s", NIL);
+        }
+
+        RecursiveWriteTree(output_file, current_node->right_branch);
+        fputc(')', output_file);
+    }
+    else
+        fprintf(output_file, ""); //fprintf(output_file, "%s", NIL);
 }
 
 

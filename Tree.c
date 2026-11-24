@@ -52,6 +52,8 @@ static int Log_counter = 1; // STUB
 
 #undef OVERFLOW
 
+#define NIL "#" // STUB
+
 typedef enum {TREE_NORMAL     = 0b00000000, TREE_ROOT_ERROR = 0b00000001,
               TREE_SIZE_ERROR = 0b00000010, TREE_LINK_ERROR = 0b10000000}                     Tree_err_t;
 typedef enum {SUCCESS = 0, FATAL_ERROR = 1, OVERFLOW = -1, VACUUM = -2, INCORRECT_INPUT = -3} Tree_report_t;
@@ -281,7 +283,6 @@ void TreeRecursiveFree(Tree_t* tree, Tree_node_t* current_node) {
         TreeRecursiveFree(tree, current_node->right_branch);
 
         TreeFreeNode(tree, current_node);
-        tree->size--;
     }
 }
 
@@ -438,7 +439,7 @@ Tree_err_t TreeVerify(Tree_t* tree, Volume_t volume,
             snprintf(message, sizeof(message), "Diagnostic from %s(), line %d",
                      calling_function_name, from_line);
 
-            //TreeGraphicDump(tree, message);
+            TreeGraphicDump(tree, message);
         }
     )
 
@@ -470,11 +471,10 @@ Tree_err_t TreeDiagnoseError(Tree_t* tree, Volume_t volume,
         tree->error = (Tree_err_t)(tree->error | TREE_ROOT_ERROR);
     }
 
-    if (volume == LOUD) {
-        if (TreeCheckLinkError(tree) == TREE_LINK_ERROR) {
-            ONDEB(fprintf(Tree_log_file, "Diagnostic from %s(), line %d: Warning - tree contains cycle\n", calling_function_name, from_line);)
+    if (TreeCheckLinkError(tree) == TREE_LINK_ERROR) {
+        ONDEB(fprintf(Tree_log_file, "Diagnostic from %s(), line %d: Warning - tree contains cycle\n", calling_function_name, from_line);)
+        if (volume == LOUD)
             tree->error = (Tree_err_t)(tree->error | TREE_LINK_ERROR);
-        }
     }
 
     if (tree->error == TREE_NORMAL) {
@@ -516,6 +516,7 @@ Tree_err_t TreeRecursiveCheckLinkError(Tree_t* tree, Tree_node_t* current_node,
         if (current_node->right_branch != NULL) {
             if (current_node->right_branch->parent != current_node)
                 return TREE_LINK_ERROR;
+
 
             right_branch_result = TreeRecursiveCheckLinkError(tree, current_node->right_branch, p_stop_recurse, p_checked_nodes_number);
         }
@@ -799,8 +800,8 @@ const char* GetDesignation(short int operation_number) {
             return Op_designation[op_index].operation_designation;
     }
 
-    printf("unknown operation %d\n", operation_number);
-    return "";
+    printf("unknown operation %d, it will be written as %s\n", operation_number, NIL);
+    return NIL;
 }
 
 

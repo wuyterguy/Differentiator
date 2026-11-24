@@ -1,8 +1,10 @@
-Diagnostic from TreeDelBranch(), line 270: Warning - tree contains cycle
-Diagnostic from TreeDelBranch(), line 270: Warning - tree contains cycle
-Diagnostic from TreeDelBranch(), line 270: Warning - tree contains cycle
-Diagnostic from TreeDelBranch(), line 270: Warning - tree contains cycle
-Diagnostic from TreeDelBranch(), line 270: Warning - tree contains cycle
-Diagnostic from TreeDestroy(), line 237: No fatal damage
-Diagnostic from TreeDelBranch(), line 270: Fatal error - incorrect size -7, it must be positive
-Diagnostic from TreeDestroy(), line 237: Warning - tree contains cycle
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from WriteTree(), line 258: No fatal damage
+Diagnostic from TreeDestroy(), line 239: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage
+Diagnostic from TreeDestroy(), line 239: No fatal damage
+Diagnostic from TreeDelBranch(), line 272: No fatal damage

@@ -3,48 +3,4 @@ digraph G {
 bgcolor = "transparent"
 node [shape = none];
 
-node00000216D12641B0 [label=<
-	<TABLE BORDER = "1" CELLBORDER = "0" CELLSPACING = "0" CELLPADDING="4" STYLE = "ROUNDED"
-	COLOR = "#033012"
-	BGCOLOR = "#20a719">
-	<TR><TD COLSPAN = "2"><FONT COLOR = "#340236">5.00</FONT></TD></TR>
-	</TABLE>
->];
-
-node00000216D1264420 [label=<
-	<TABLE BORDER = "1" CELLBORDER = "0" CELLSPACING = "0" CELLPADDING="4" STYLE = "ROUNDED"
-	COLOR = "#340236"
-	BGCOLOR = "#b43673">
-	<TR><TD COLSPAN = "2"><FONT COLOR = "#033012">+</FONT></TD></TR>
-	</TABLE>
->];
-
-node00000216D1263EB0 [label=<
-	<TABLE BORDER = "1" CELLBORDER = "0" CELLSPACING = "0" CELLPADDING="4" STYLE = "ROUNDED"
-	COLOR = "#634c00"
-	BGCOLOR = "#af4c0e">
-	<TR><TD COLSPAN = "2"><FONT COLOR = "#340236">x</FONT></TD></TR>
-	</TABLE>
->];
-
-node00000216D1264180 [label=<
-	<TABLE BORDER = "1" CELLBORDER = "0" CELLSPACING = "0" CELLPADDING="4" STYLE = "ROUNDED"
-	COLOR = "#340236"
-	BGCOLOR = "#b43673">
-	<TR><TD COLSPAN = "2"><FONT COLOR = "#033012">+</FONT></TD></TR>
-	</TABLE>
->];
-
-node00000216D1264060 [label=<
-	<TABLE BORDER = "1" CELLBORDER = "0" CELLSPACING = "0" CELLPADDING="4" STYLE = "ROUNDED"
-	COLOR = "#634c00"
-	BGCOLOR = "#af4c0e">
-	<TR><TD COLSPAN = "2"><FONT COLOR = "#340236">x</FONT></TD></TR>
-	</TABLE>
->];
-
-node00000216D1264420 -> node00000216D12641B0 [dir = forward, penwidth = 2.000000, color = "#0f9b92"];
-node00000216D1264420 -> node00000216D1264180 [dir = forward, penwidth = 2.000000, color = "#0f9b92"];
-node00000216D1264180 -> node00000216D1263EB0 [dir = forward, penwidth = 2.000000, color = "#0f9b92"];
-node00000216D1264180 -> node00000216D1264060 [dir = forward, penwidth = 2.000000, color = "#0f9b92"];
 }
