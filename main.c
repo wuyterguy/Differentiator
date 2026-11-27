@@ -1,8 +1,12 @@
-#include <sys/stat.h>
+#include <sys/stat.h> // FIXME README
 #include <fcntl.h>
 #include <ctype.h>
 #include <math.h>
+#include <stdarg.h>
 #include "Tree.c"
+
+static FILE* Latex_log_file = NULL;
+#define LATEX_LOG_FILE_NAME "latex_log.tex"
 
 typedef enum {CORRECT = 0, INCORRECT = 1}                                      Data_correctness_t;
 typedef enum {W_TREE_NORMAL = 0, W_TREE_OPEN_ERROR = 1, W_TREE_TREE_ERROR = 2} W_tree_err_t;
@@ -14,6 +18,8 @@ typedef enum {CONSTANT = 0, VARIABLE = 1, CALC_CONST_INCORRECT_INPUT = -1}     C
 #define INPUT_FILE_NAME "differentiator_input.txt"
 #define OUTPUT_FILE_NAME "differentiator_output.txt"
 #define MAX_VALUE_SIZE 200
+#define MAX_FORMULA_SIZE 1000
+#define MAX_NUMBER_SIZE 50
 
 struct Operation_t {
     Operation_number_t operation_number;
@@ -21,7 +27,10 @@ struct Operation_t {
     Tree_node_t* (*OperationDiff)(Tree_t*, Tree_node_t*);
     Neut_elem_report_t (*OperationNeutElemOptimize)(Tree_t*, Tree_node_t**);
     Calc_const_report_t (*OperationCalcConstOptimize)(Tree_t*, Tree_node_t**);
+    void (*OperationGetTexFormula)(Tree_node_t*, char**);
 };
+
+int GetOperationIndex(Operation_number_t operation_number); // REVIEW get op index
 
 char* GetTextFileContent(const char* filename);
 
@@ -36,9 +45,9 @@ Data_correctness_t SetNodeValueAssignment(Tree_node_t* node, char* buffer);
 
 bool CheckNil(char* i_ptr, char* buffer, ssize_t* p_offset);
 
-void SkipSpaces(char** p_i_ptr);
-
 char* GetValue(char** p_i_ptr, char* buffer);
+
+void SkipSpaces(char** p_i_ptr);
 
 Tree_node_t* Diff(Tree_t* new_tree, Tree_node_t* node);
 
@@ -82,14 +91,32 @@ void KeepRightBranch(Tree_t* tree, Tree_node_t** branch);
 
 void ReplaceNodeByNum(Tree_t* tree, Tree_node_t** branch, double number);
 
+void StartTexLogging(void);
+
+void EndTexLogging(void);
+
+void TexDump(const char* message, int transformations_count, const char* formula, ...);
+
+void GetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+
+void ToStrDouble(double number, char* str_number);
+
+void AddGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+void SubGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+void MulGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+void DivGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+void LnGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+void SinGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+void CosGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt);
+
 static Operation_t Operations[] = {
-    {ADD, "+",   &AddDiff, &AddSubNeutElemOptimize, &AddCalcConstOptimize},
-    {SUB, "-",   &SubDiff, &AddSubNeutElemOptimize, &SubCalcConstOptimize},
-    {MUL, "*",   &MulDiff, &MulNeutElemOptimize,    &MulCalcConstOptimize},
-    {DIV, "/",   &DivDiff, &DivNeutElemOptimize,    &DivCalcConstOptimize},
-    {LN,  "ln",  &LnDiff,  &LnNeutElemOptimize,     &LnCalcConstOptimize},
-    {SIN, "sin", &SinDiff, &SinNeutElemOptimize,    &SinCalcConstOptimize},
-    {COS, "cos", &CosDiff, &CosNeutElemOptimize,    &CosCalcConstOptimize},
+    {ADD, "+",   &AddDiff, &AddSubNeutElemOptimize, &AddCalcConstOptimize, &AddGetTexFormula},
+    {SUB, "-",   &SubDiff, &AddSubNeutElemOptimize, &SubCalcConstOptimize, &SubGetTexFormula},
+    {MUL, "*",   &MulDiff, &MulNeutElemOptimize,    &MulCalcConstOptimize, &MulGetTexFormula},
+    {DIV, "/",   &DivDiff, &DivNeutElemOptimize,    &DivCalcConstOptimize, &DivGetTexFormula},
+    {LN,  "ln",  &LnDiff,  &LnNeutElemOptimize,     &LnCalcConstOptimize,  &LnGetTexFormula},
+    {SIN, "sin", &SinDiff, &SinNeutElemOptimize,    &SinCalcConstOptimize, &SinGetTexFormula},
+    {COS, "cos", &CosDiff, &CosNeutElemOptimize,    &CosCalcConstOptimize, &CosGetTexFormula},
 };
 
 #define NEW_TREE new_tree // must be named as one in Diff() // STUB
@@ -123,7 +150,9 @@ static Operation_t Operations[] = {
     Copy(NEW_TREE, NODE->right_branch)
 
 
-int main() {
+int main() { // FIXME main
+    StartTexLogging();
+
     Tree_t* origin_tree = ReadTree(INPUT_FILE_NAME);
     Tree_t* new_tree = TreeInit();
 
@@ -142,7 +171,19 @@ int main() {
     TreeDestroy(origin_tree);
     TreeDestroy(new_tree);
 
+    EndTexLogging();
+
     return 0;
+}
+
+
+int GetOperationIndex(Operation_number_t operation_number) {
+    for (short int op_index = 0; op_index < (sizeof(Operations) / sizeof(Operation_t)); op_index++) {
+        if (Operations[op_index].operation_number == operation_number)
+            return op_index;
+    }
+
+    return -1;
 }
 
 
@@ -213,7 +254,7 @@ Tree_t* ReadTree(const char* filename) {
 }
 
 Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tree_node_t** branch,
-                                     char* buffer, char** p_i_ptr) {
+                                     char* buffer, char** p_i_ptr) { // REVIEW one argument functions reading
     assert(tree != NULL); assert(branch != NULL);
 
     SkipSpaces(p_i_ptr);
@@ -237,8 +278,14 @@ Data_correctness_t RecursiveReadTree(Tree_t* tree, Tree_node_t* parent_node, Tre
         if (buffer[0] != '\0') {
             SetNodeValueAssignment(*branch, buffer);
             *p_i_ptr += offset;
+
+            SkipSpaces(p_i_ptr);
+            if (*(*p_i_ptr) != ')') {
+                if (RecursiveReadTree(tree, *branch, &(*branch)->right_branch, buffer, p_i_ptr) != CORRECT)
+                    return INCORRECT;
+            }
         }
-        else {
+        else{
             if (RecursiveReadTree(tree, *branch, &(*branch)->left_branch, buffer, p_i_ptr) != CORRECT)
                 return INCORRECT;
 
@@ -355,13 +402,6 @@ bool CheckNil(char* i_ptr, char* buffer, ssize_t* p_offset) { // REVIEW replace 
 }
 
 
-void SkipSpaces(char** p_i_ptr) {
-    assert(p_i_ptr != NULL);
-
-    for(; isspace(**p_i_ptr); (*p_i_ptr)++);
-}
-
-
 char* GetValue(char** p_i_ptr, char* buffer) {
     assert(p_i_ptr != NULL); assert(buffer != NULL);
 
@@ -389,7 +429,14 @@ char* GetValue(char** p_i_ptr, char* buffer) {
 }
 
 
-Tree_node_t* Diff(Tree_t* new_tree, Tree_node_t* node) {
+void SkipSpaces(char** p_i_ptr) {
+    assert(p_i_ptr != NULL);
+
+    for(; isspace(**p_i_ptr); (*p_i_ptr)++);
+}
+
+
+Tree_node_t* Diff(Tree_t* new_tree, Tree_node_t* node) { // FIXME diff
     assert(new_tree != NULL); assert(node != NULL);
 
     switch (node->kind) {
@@ -403,15 +450,16 @@ Tree_node_t* Diff(Tree_t* new_tree, Tree_node_t* node) {
                 return _NUM(0);
             break;
 
-        case OP:
-            for (short int op_index = 0; op_index < (sizeof(Operations) / sizeof(Operation_t));
-                 op_index++) {
-                if (Operations[op_index].operation_number == node->value.operation)
-                    return Operations[op_index].OperationDiff(new_tree, node);
+        case OP: {
+            short int op_index = GetOperationIndex(node->value.operation);
+            if (op_index >= 0)
+                return Operations[op_index].OperationDiff(new_tree, node);
+            else {
+                printf("unknown operation %d\n", node->value.operation);
+                return NULL;
             }
-
-            printf("unknown operation %d\n", node->value.operation);
-            return NULL;
+            break;
+        }
 
         default:
             return NULL;
@@ -452,13 +500,13 @@ Tree_node_t* LnDiff (Tree_t* new_tree, Tree_node_t* node) {
 Tree_node_t* SinDiff (Tree_t* new_tree, Tree_node_t* node) {
     assert(new_tree != NULL);
 
-    return _COS(_CR);
+    return _MUL(_DR, _COS(_CR));
 }
 
 Tree_node_t* CosDiff (Tree_t* new_tree, Tree_node_t* node) {
     assert(new_tree != NULL);
 
-    return _MUL(_NUM(-1), _SIN(_CR));
+    return _MUL(_DR, _MUL(_NUM(-1), _SIN(_CR)));
 }
 
 
@@ -535,19 +583,41 @@ Neut_elem_report_t OptimizeNeutralElements(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
 
     if (*branch != NULL) {
+        char formula_1[MAX_FORMULA_SIZE] = {}; char* formula_1_ptr = formula_1;
+        char formula_2[MAX_FORMULA_SIZE] = {}; char* formula_2_ptr = formula_2;
+        char formula_3[MAX_FORMULA_SIZE] = {}; char* formula_3_ptr = formula_3;
+
+        ssize_t mem_1_size = tree->size;
+        GetTexFormula((*branch), &formula_1_ptr);
+
         if((OptimizeNeutralElements(tree, &(*branch)->left_branch) != NEUT_ELEM_SUCCESS) ||
            (OptimizeNeutralElements(tree, &(*branch)->right_branch) != NEUT_ELEM_SUCCESS))
             return NEUT_ELEM_INCORRECT_INPUT;
 
-        if ((*branch)->kind == OP) {
-            for (short int op_index = 0; op_index < (sizeof(Operations) / sizeof(Operation_t));
-                 op_index++) {
-                if (Operations[op_index].operation_number == (*branch)->value.operation)
-                    return Operations[op_index].OperationNeutElemOptimize(tree, branch);
-            }
+        ssize_t mem_2_size = tree->size;
+        GetTexFormula((*branch), &formula_2_ptr);
 
-            printf("unknown operation %d\n", (*branch)->value.operation);
-            return NEUT_ELEM_INCORRECT_INPUT;
+        if ((*branch)->kind == OP) {
+            short int op_index = GetOperationIndex((*branch)->value.operation);
+            if (op_index >= 0) {
+                Neut_elem_report_t result = Operations[op_index].OperationNeutElemOptimize(tree, branch);
+
+                GetTexFormula((*branch), &formula_3_ptr);
+
+                if ((mem_2_size != mem_1_size) &&
+                    (tree->size != mem_2_size) && (result == NEUT_ELEM_SUCCESS))
+                    TexDump("replacing neutral elements", 2, formula_1, formula_2, formula_3);
+                else if ((mem_2_size != mem_1_size))
+                    TexDump("replacing neutral elements", 1, formula_1, formula_2);
+                else if ((tree->size != mem_2_size) && (result == NEUT_ELEM_SUCCESS))
+                    TexDump("replacing neutral elements", 1, formula_2, formula_3);
+
+                return result;
+            }
+            else {
+                printf("unknown operation %d\n", (*branch)->value.operation);
+                return NEUT_ELEM_INCORRECT_INPUT;
+            }
         }
     }
 
@@ -577,7 +647,7 @@ Neut_elem_report_t AddSubNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) {
     return NEUT_ELEM_SUCCESS;
 }
 
-Neut_elem_report_t MulNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) { // FIXME zapominat size ctob proverit izmeneniya
+Neut_elem_report_t MulNeutElemOptimize(Tree_t* tree, Tree_node_t** branch) {
     assert(tree != NULL); assert(branch != NULL);
     assert(*branch != NULL); // important
 
@@ -710,6 +780,13 @@ Calc_const_report_t OptimizeCalculateConstant(Tree_t* tree, Tree_node_t** branch
     assert(tree != NULL); assert(branch != NULL);
 
     if (*branch != NULL) {
+        char formula_1[MAX_FORMULA_SIZE] = {}; char* formula_1_ptr = formula_1;
+        char formula_2[MAX_FORMULA_SIZE] = {}; char* formula_2_ptr = formula_2;
+        char formula_3[MAX_FORMULA_SIZE] = {}; char* formula_3_ptr = formula_3;
+
+        ssize_t mem_1_size = tree->size;
+        GetTexFormula((*branch), &formula_1_ptr);
+
         Calc_const_report_t left_result = CALC_CONST_INCORRECT_INPUT;
         Calc_const_report_t right_result = CALC_CONST_INCORRECT_INPUT;
 
@@ -717,18 +794,36 @@ Calc_const_report_t OptimizeCalculateConstant(Tree_t* tree, Tree_node_t** branch
            ((right_result = OptimizeCalculateConstant(tree, &(*branch)->right_branch)) == CALC_CONST_INCORRECT_INPUT))
             return CALC_CONST_INCORRECT_INPUT;
 
-        if ((left_result != CONSTANT) || (right_result != CONSTANT))
+        ssize_t mem_2_size = tree->size;
+        GetTexFormula((*branch), &formula_2_ptr);
+
+        if ((left_result != CONSTANT) || (right_result != CONSTANT)) {
+            if ((mem_2_size != mem_1_size))
+                TexDump("calculating constants", 1, formula_1, formula_2);
             return VARIABLE;
+        }
 
         if ((*branch)->kind == OP) {
-            for (short int op_index = 0; op_index < (sizeof(Operations) / sizeof(Operation_t));
-                 op_index++) {
-                if (Operations[op_index].operation_number == (*branch)->value.operation)
-                    return Operations[op_index].OperationCalcConstOptimize(tree, branch);
-            }
+            short int op_index = GetOperationIndex((*branch)->value.operation);
+            if (op_index >= 0) {
+                Calc_const_report_t result = Operations[op_index].OperationCalcConstOptimize(tree, branch);
 
-            printf("unknown operation %d\n", (*branch)->value.operation);
-            return CALC_CONST_INCORRECT_INPUT;
+                GetTexFormula((*branch), &formula_3_ptr);
+
+                if ((mem_2_size != mem_1_size) &&
+                    (tree->size != mem_2_size) && (result == CONSTANT))
+                    TexDump("calculating constants", 2, formula_1, formula_2, formula_3);
+                else if ((mem_2_size != mem_1_size))
+                    TexDump("calculating constants", 1, formula_1, formula_2);
+                else if ((tree->size != mem_2_size) && (result == CONSTANT))
+                    TexDump("calculating constants", 1, formula_2, formula_3);
+
+                return result;
+            }
+            else {
+                printf("unknown operation %d\n", (*branch)->value.operation);
+                return CALC_CONST_INCORRECT_INPUT;
+            }
         }
         else if ((*branch)->kind == NUM)
             return CONSTANT;
@@ -921,4 +1016,187 @@ void ReplaceNodeByNum(Tree_t* tree, Tree_node_t** branch, double number) {
     Tree_node_t* mem_node = (*branch)->parent;
     TreeDelBranch(tree, *branch);
     *branch = TreeAllocNode(tree, NUM, {.number = number}, mem_node, NULL, NULL);
+}
+
+
+void StartTexLogging(void) {
+    Latex_log_file = fopen(LATEX_LOG_FILE_NAME, "w"); // REVIEW start tex logging end tex logging
+    if (Latex_log_file == NULL)
+        printf("Cant open %s with \"w\" permission, it wasn't open\n", LATEX_LOG_FILE_NAME);
+    else {
+        fprintf(Latex_log_file, "\\documentclass[a4paper,12pt]{article}\n");
+        fprintf(Latex_log_file, "\\usepackage[a4paper,top=2cm,bottom=2cm,left=1.5cm,right=1.5cm,marginparwidth=0.75cm]{geometry}\n");
+        fprintf(Latex_log_file, "\\usepackage{amsmath}\n");
+        fprintf(Latex_log_file, "\\pagestyle{empty}\n");
+        fprintf(Latex_log_file, "\\begin{document}\n\n");
+    }
+}
+
+
+void EndTexLogging(void) {
+    if (Latex_log_file != NULL) {
+        fprintf(Latex_log_file, "\\end{document}\n");
+        fclose(Latex_log_file);
+    }
+}
+
+
+void TexDump(const char* message, int transformations_count, const char* formula, ...) {
+    assert(message != NULL); assert(formula != NULL); // REVIEW dump double transformation
+
+    if (Latex_log_file == NULL) {
+        printf("note from %s(), line %d: %s isn't open, %s was cancelled\n",
+               __func__, __LINE__, LATEX_LOG_FILE_NAME, __func__);
+        return;
+    }
+
+    fprintf(Latex_log_file, "\\begin{center}\n");
+    fprintf(Latex_log_file, "%s\\\\[1ex]\n", message);
+    fprintf(Latex_log_file, "\\[%s", formula);
+
+    va_list formula_ap;
+    va_start(formula_ap, formula);
+
+    for (int i = 0; i < transformations_count; i++) {
+        char* i_formula = va_arg(formula_ap, char*);
+        assert(i_formula != NULL);
+
+        fprintf(Latex_log_file, " = %s", i_formula);
+    }
+
+
+    fprintf(Latex_log_file, "\\]\n");
+    fprintf(Latex_log_file, "\\end{center}\n\n");
+    fprintf(Latex_log_file, "\\vspace{0.5cm}");
+}
+
+
+void GetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) { // TODO peredat ukazatel na nachalo ctobi sledit za raznicey
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    switch (node->kind) {
+        case NUM: {
+            char str_number[MAX_NUMBER_SIZE] = {};
+            ToStrDouble(node->value.number, str_number);
+
+            *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "%s", str_number); // sozdat funkciyu, poka costilnuyu;
+            break;
+        }
+        case VAR:
+            *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "%c", node->value.variable);
+            break;
+
+        case OP: {
+            short int op_index = GetOperationIndex(node->value.operation);
+            if (op_index >= 0)
+                Operations[op_index].OperationGetTexFormula(node, p_in_buffer_prt);
+            else
+                printf("unknown operation %d\n", node->value.operation);
+            break;
+        }
+
+        default:
+            printf("unknown node kind %d\n", node->kind);
+            break;
+    }
+}
+
+
+void ToStrDouble(double number, char* str_number) {
+    assert(str_number != NULL);
+
+    sprintf(str_number, "%d{.}%.2d", (int)number, (int)(number * 100) % 100); // TODO def accuracy
+}
+
+
+void AddGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) {
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    if ((node->left_branch != NULL) && (node->right_branch != NULL)) {
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "(");
+        GetTexFormula(node->left_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, " + ");
+        GetTexFormula(node->right_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, ")");
+    }
+    else
+        printf("too few operands for add/sub or its type is incorrect\n");
+}
+
+void SubGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) {
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    if ((node->left_branch != NULL) && (node->right_branch != NULL)) {
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "(");
+        GetTexFormula(node->left_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, " - ");
+        GetTexFormula(node->right_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, ")");
+    }
+    else
+        printf("too few operands for add/sub or its type is incorrect\n");
+}
+
+void MulGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) {
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    if ((node->left_branch != NULL) && (node->right_branch != NULL)) {
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "(");
+        GetTexFormula(node->left_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, " \\cdot ");
+        GetTexFormula(node->right_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, ")");
+    }
+    else
+        printf("too few operands for mul or its type is incorrect\n");
+}
+
+void DivGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) {
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    if ((node->left_branch != NULL) && (node->right_branch != NULL)) {
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "\\frac{");
+        GetTexFormula(node->left_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "}{");
+        GetTexFormula(node->right_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "}");
+    }
+    else
+        printf("too few operands for div or its type is incorrect\n");
+}
+
+void LnGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) {
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    if ((node->left_branch == NULL) && (node->right_branch != NULL)) {
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "\\ln(");
+        GetTexFormula(node->right_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, ")");
+    }
+    else
+        printf("wrong count of operands for ln or its type is incorrect\n");
+}
+
+void SinGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) {
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    if ((node->left_branch == NULL) && (node->right_branch != NULL)) {
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "\\sin(");
+        GetTexFormula(node->right_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, ")");
+    }
+    else
+        printf("wrong count of operands for sin or its type is incorrect\n");
+}
+
+void CosGetTexFormula(Tree_node_t* node, char** p_in_buffer_prt) {
+    assert(node != NULL); assert(p_in_buffer_prt != NULL); assert(*p_in_buffer_prt != NULL);
+
+    if ((node->left_branch == NULL) && (node->right_branch != NULL)) {
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, "\\cos(");
+        GetTexFormula(node->right_branch, p_in_buffer_prt);
+        *p_in_buffer_prt += sprintf(*p_in_buffer_prt, ")");
+    }
+    else
+        printf("wrong count of operands cos ln or its type is incorrect\n");
 }

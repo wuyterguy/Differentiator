@@ -87,7 +87,7 @@ static Op_designation_t Op_designation[] = {
 
 union Tree_type_t {
     double number;
-    short int operation;
+    Operation_number_t operation;
     char variable;
 };
 #define TREE_TYPE_SPECIFIER "%d" // ANCHOR
@@ -172,7 +172,7 @@ Tree_err_t TreeCheckLinkError(Tree_t* tree);
 Tree_err_t TreeRecursiveCheckLinkError(Tree_t* tree, Tree_node_t* current_node,
                                        bool* p_stop_recurse, ssize_t* p_checked_nodes_number);
 
-void TreeGraphicDump(Tree_t* tree, const char* message);
+void TreeGraphicDump(Tree_t* tree, const char* message = NULL);
 
 Start_log_err_t TreeStartLogging(Tree_t* tree);
 
@@ -189,7 +189,7 @@ void TreeCreateNodes(Tree_t* tree);
 void TreeCreateNode(Tree_t* tree, Tree_node_t* node);
 void RecursiveTreeCreateNodes(Tree_t* tree, Tree_node_t* current_node);
 
-const char* GetDesignation(short int operation_number);
+const char* GetDesignation(Operation_number_t operation_number);
 
 void TreeCreateLinks(Tree_t* tree);
 void RecursiveCreatLinks(Tree_t* tree, Tree_node_t* current_node);
@@ -534,7 +534,7 @@ Tree_err_t TreeRecursiveCheckLinkError(Tree_t* tree, Tree_node_t* current_node,
 }
 
 
-void TreeGraphicDump(Tree_t* tree, const char* message = NULL) {
+void TreeGraphicDump(Tree_t* tree, const char* message) {
     assert(tree != NULL);
 
     if (tree->graphic_dump_number == 1) {
@@ -793,7 +793,7 @@ void TreeCreateNode(Tree_t* tree, Tree_node_t* node) {
 }
 
 
-const char* GetDesignation(short int operation_number) {
+const char* GetDesignation(Operation_number_t operation_number) {
     for (short int op_index = 0; op_index < (sizeof(Op_designation) / sizeof(Op_designation_t));
          op_index++) {
         if (Op_designation[op_index].operation_number == operation_number)
