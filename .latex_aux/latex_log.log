@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.11.23)  27 NOV 2026 03:07
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.11.23)  27 NOV 2026 18:39
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -164,14 +164,14 @@ LaTeX Font Info:    ... okay on input line 5.
 * \@reversemarginfalse
 * (1in=72.27pt=25.4mm, 1cm=28.453pt)
 
+[1
 
-Overfull \hbox (10.15886pt too wide) detected at line 34
+{C:/Users/wayte/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}]
+Overfull \hbox (10.15886pt too wide) detected at line 87
 [] \OT1/cmr/m/n/12 = []
  []
 
-[1
-
-{C:/Users/wayte/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}] [2] (c:\Work\WTG\Programming\Programs\Differentiator\.latex_aux\latex_log.aux)
+[2] [3] (c:\Work\WTG\Programming\Programs\Differentiator\.latex_aux\latex_log.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -185,10 +185,10 @@ Here is how much of TeX's memory you used:
  631131 words of font info for 52 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  57i,6n,65p,345b,196s stack positions out of 10000i,1000n,20000p,200000b,200000s
-<C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi12.pfb><C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr12.pfb><C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb>
-Output written on c:\Work\WTG\Programming\Programs\Differentiator\.latex_aux\latex_log.pdf (2 pages, 32233 bytes).
+<C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi12.pfb><C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr12.pfb><C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr8.pfb><C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy8.pfb>
+Output written on c:\Work\WTG\Programming\Programs\Differentiator\.latex_aux\latex_log.pdf (3 pages, 53507 bytes).
 PDF statistics:
- 24 PDF objects out of 1000 (max. 8388607)
+ 37 PDF objects out of 1000 (max. 8388607)
  0 named destinations out of 1000 (max. 500000)
  1 words of extra memory for PDF output out of 10000 (max. 10000000)
 

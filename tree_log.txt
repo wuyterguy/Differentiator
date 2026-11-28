@@ -5,7 +5,7 @@ Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
-Diagnostic from WriteTree(), line 323: No fatal damage
+Diagnostic from WriteTree(), line 274: No fatal damage
 Diagnostic from TreeDestroy(), line 239: No fatal damage
 Diagnostic from TreeDelBranch(), line 272: No fatal damage
 Diagnostic from TreeDestroy(), line 239: No fatal damage

@@ -1,0 +1,16 @@
+Operation_t Operations[] = {
+    {ADD, "+", "(f(x) + g(x))' = f'(x) + g'(x)",
+        &AddDiff, &AddSubNeutElemOptimize, &AddCalcConstOptimize, &AddGetTexFormula},
+    {SUB, "-", "(f(x) - g(x))' = f'(x) - g'(x)",
+        &SubDiff, &AddSubNeutElemOptimize, &SubCalcConstOptimize, &SubGetTexFormula},
+    {MUL, "*", "(f(x) * g(x))' = f'(x) * g(x) + f(x) * g'(x)",
+        &MulDiff, &MulNeutElemOptimize,    &MulCalcConstOptimize, &MulGetTexFormula},
+    {DIV, "/", "(f(x) / g(x))' = (f'(x) * g(x) - f(x) * g'(x)) / g(x)^2",
+        &DivDiff, &DivNeutElemOptimize,    &DivCalcConstOptimize, &DivGetTexFormula},
+    {LN,  "ln", "ln'(g(x)) = g'(x) / g(x)",
+        &LnDiff,  &LnNeutElemOptimize,     &LnCalcConstOptimize,  &LnGetTexFormula},
+    {SIN, "sin", "sin'(g(x)) = g'(x) * cos(g(x))",
+        &SinDiff, &SinNeutElemOptimize,    &SinCalcConstOptimize, &SinGetTexFormula},
+    {COS, "cos", "cos'(g(x)) = - g'(x) * sin(g(x))",
+        &CosDiff, &CosNeutElemOptimize,    &CosCalcConstOptimize, &CosGetTexFormula},
+};

@@ -1,6 +1,6 @@
 # Fdb version 4
-["pdflatex"] 1795738079.03247 "c:/Work/WTG/Programming/Programs/Differentiator/latex_log.tex" "latex_log.pdf" "latex_log" 1795738079.47557 0
-  ".latex_aux/latex_log.aux" 1795738079 32 044b7f8fc9779af7531264e0c5c84b6d "pdflatex"
+["pdflatex"] 1795793981.11418 "c:/Work/WTG/Programming/Programs/Differentiator/latex_log.tex" "latex_log.pdf" "latex_log" 1795793981.4514 0
+  ".latex_aux/latex_log.aux" 1795793981 32 ab05033ccbb38b00a31b200ccedf8001 "pdflatex"
   "C:/Users/wayte/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map" 1795642129 80909 eab91d9745dd2edfd62a31d53cd5fe15 ""
   "C:/Users/wayte/AppData/Local/MiKTeX/miktex/data/le/pdftex/pdflatex.fmt" 1795438740 13333488 15ae1304841a469cbe83cc01839b05f6 ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/tfm/public/amsfonts/cmextra/cmex7.tfm" 1233951848 1004 54797486969f23fa377b128694d548df ""
@@ -17,7 +17,9 @@
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/tfm/public/cm/cmsy8.tfm" 1136765053 1120 8b7d695260f3cff42e636090a8002094 ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi12.pfb" 1247596667 36741 0ee9e374ec3e30da87cdfb0ea3575226 ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr12.pfb" 1247596667 32722 d7379af29a190c3f453aba36302ff5a9 ""
+  "C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr8.pfb" 1247596667 32726 39f0f9e62e84beb801509898a605dbd5 ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb" 1247596667 32569 5e5ddc8df908dea60932f3c484a54c0d ""
+  "C:/Users/wayte/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy8.pfb" 1247596667 32626 5abc8bb2f28aa647d4c70f8ea38cc0d3 ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/tex/generic/iftex/iftex.sty" 1734114575 7984 7dbb9280f03c0a315425f1b4f35d43ee ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/tex/generic/iftex/ifvtex.sty" 1734114575 1057 525c2192b5febbd8c1f662c9468335bb ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/tex/latex/amsmath/amsbsy.sty" 1762695272 2222 27db7d52163edae53881b71ff62e754e ""
@@ -31,8 +33,8 @@
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/tex/latex/geometry/geometry.sty" 1795258249 44898 c3c186ccd456895bde679f43ea4b6a34 ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/tex/latex/graphics/keyval.sty" 1749322634 2671 d9941f4bf4750e9b0603c9a2ec54693b ""
   "C:/Users/wayte/AppData/Local/Programs/MiKTeX/tex/latex/l3backend/l3backend-pdftex.def" 1761202581 30662 bfd6e864f4ffc5018b0e2b6260c3181c ""
-  "c:/Work/WTG/Programming/Programs/Differentiator/latex_log.tex" 1795738078 2523 362615b19dc32ce03fec72bfe5b3a749 ""
-  "latex_log.tex" 1795738078 2523 362615b19dc32ce03fec72bfe5b3a749 ""
+  "c:/Work/WTG/Programming/Programs/Differentiator/latex_log.tex" 1795793980 3995 85cb65cf9cacc91197ed7cada2d8def7 ""
+  "latex_log.tex" 1795793980 3995 85cb65cf9cacc91197ed7cada2d8def7 ""
   (generated)
   ".latex_aux/latex_log.aux"
   ".latex_aux/latex_log.fls"
